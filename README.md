@@ -20,33 +20,78 @@ DefCode — кроссплатформенный ИИ-помощник прог�
 
 ## Установка
 
-Требуется Python 3.11 или новее.
+Для установки доступны три установщика в корне репозитория:
 
-~~~bash
-python -m pip install .
+| Файл | Система |
+|---|---|
+| install.sh | Linux, macOS, FreeBSD и Unix-подобные системы |
+| install.ps1 | Windows PowerShell |
+| install.bat | Windows CMD (запускает install.ps1) |
+
+Требуется Python 3.11 или новее. Для install.sh нужны tar и один из инструментов curl или fetch. Установщик PowerShell скачивает исходный архив GitHub, если его запускают отдельно от клона репозитория.
+
+### Linux / macOS / FreeBSD
+
+Из клона репозитория:
+
+~~~sh
+git clone https://github.com/larpewryipewr/defcode.git
+cd defcode
+chmod +x install.sh
+./install.sh
 ~~~
 
-После установки команда defcode будет доступна в терминале. Без установки можно запускать так:
+Или скачать и запустить скрипт:
 
-~~~bash
-python -m defcode
+~~~sh
+curl -fsSL https://raw.githubusercontent.com/larpewryipewr/defcode/main/install.sh | sh
 ~~~
 
-Для извлечения текста из PDF:
+Команда defcode устанавливается в ~/.local/bin. При необходимости добавь этот каталог в PATH, как подскажет установщик.
 
-~~~bash
-python -m pip install '.[pdf]'
+### Windows PowerShell
+
+Открой PowerShell в папке репозитория:
+
+~~~powershell
+git clone https://github.com/larpewryipewr/defcode.git
+cd defcode
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ~~~
 
-Для обработки видео установи FFmpeg и проверь его командой ffmpeg -version.
+### Windows CMD
 
-## Настройка
+Запусти install.bat из папки репозитория:
+
+~~~bat
+git clone https://github.com/larpewryipewr/defcode.git
+cd defcode
+install.bat
+~~~
+
+PowerShell-установщик добавляет DefCode\venv\Scripts в пользовательский PATH. Открой новое окно терминала после установки.
+
+### Что делают установщики
+
+- Проверяют наличие Python 3.11+.
+- Скачивают исходники DefCode, если запуск идёт не из клона репозитория.
+- Создают отдельное виртуальное окружение в пользовательском каталоге.
+- Устанавливают пакет DefCode и команду defcode.
+- Не запрашивают и не сохраняют API-ключи.
+
+По умолчанию виртуальное окружение размещается в ~/.local/share/defcode/venv на Unix-подобных системах и %LOCALAPPDATA%\DefCode\venv на Windows. Можно изменить каталог установки переменной DEFCODE_HOME.
+
+После установки:
 
 ~~~bash
 defcode setup
+defcode doctor
+defcode
 ~~~
 
-Или настрой провайдера напрямую:
+Для извлечения текста из PDF установи дополнительный пакет внутри окружения или используй обычную установку исходников с опцией PDF. Для видео установи FFmpeg и проверь его командой ffmpeg -version.
+
+## Настройка провайдеров
 
 ~~~bash
 defcode config set provider ollama
@@ -108,7 +153,7 @@ defcode create project "Создай заметочник с поиском и �
 
 Внутри интерактивного режима доступны :attach, :create ready, :create project, :mode, :provider, :plugins, :clear и :quit. Пути с пробелами заключай в кавычки.
 
-Результаты сохраняются в папку defcode-output/. DefCode не запускает сгенерированный код автоматически. Перед запуском проверь созданные файлы и их зависимости.
+Результаты сохраняются в папке defcode-output/. DefCode не запускает сгенерированный код автоматически. Перед запуском проверь созданные файлы и их зависимости.
 
 ## Плагины
 
