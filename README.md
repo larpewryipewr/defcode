@@ -254,3 +254,24 @@ Use :pluginmenu to manage installed plugins, then try:
 ~~~
 
 Public repository information works without a token within GitHub's unauthenticated API limits. Set GITHUB_TOKEN or GH_TOKEN in the OS environment for private repositories. This first version uses read-only GitHub API requests.
+
+
+## Update DefCode
+
+Update to the latest version from the official GitHub main branch:
+
+~~~bash
+defcode update
+~~~
+
+You can also update from the interactive terminal with any supported prefix:
+
+~~~text
+:update
+/update
+!update
+~~~
+
+The updater downloads the source archive from this repository, validates the archive paths, and reinstalls DefCode in the same Python environment that runs the current command. It does not replace your config file or API keys. After a successful update, close the current DefCode session and start it again with defcode.
+
+The updater requires an internet connection and pip access to the Python package build dependencies. It updates from main, not from a pinned stable release.

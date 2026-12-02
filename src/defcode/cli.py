@@ -16,6 +16,7 @@ from defcode.config import MODE_LIMITS, PROVIDER_PRESETS, config_dir, load_confi
 from defcode.generation import GenerationError, parse_generation_response, write_generation
 from defcode.plugins import PluginManager
 from defcode.providers import ProviderError, complete
+from defcode.update import UpdateError, update_defcode
 
 SYSTEM_PROMPT = (
     "Ты DefCode — помощник по разработке ПО. Отвечай на языке пользователя. "
@@ -54,6 +55,15 @@ def _request(config: dict[str, Any], messages: list[dict[str, str]], bundle: Att
     _warn_bundle(bundle)
     print("\033[90mDefCode is thinking...\033[0m\n")
     return complete(config, messages, system, bundle.images)
+
+
+def _run_update() -> int:
+    try:
+        update_defcode()
+    except UpdateError as exc:
+        print("Update failed: " + str(exc), file=sys.stderr)
+        return 2
+    return 0
 
 
 def _provider_label(config: dict[str, Any]) -> str:
@@ -291,6 +301,7 @@ DefCode commands (all command prefixes work: :, / and !):
   :create ready DESCRIPTION             Generate a ready-to-run program
   :create project DESCRIPTION           Generate a multi-file project
   :clear                                Clear chat history
+  :update, /update, !update            Update DefCode from GitHub main
   :help                                 Show this help
   :quit                                 Exit DefCode
 
@@ -385,6 +396,8 @@ def _interactive(initial_attachments: list[str] | None = None) -> int:
         elif command in {"settings", "config"} and not (command == "config" and args):
             _settings_menu(config)
             plugin_context = manager.load_enabled()
+        elif command == "update":
+            _run_update()
         elif command == "provider":
             if args:
                 try:
@@ -485,6 +498,7 @@ def build_parser() -> argparse.ArgumentParser:
     plugins.add_argument("operation", choices=["list", "install", "enable", "disable"], nargs="?", default="list")
     plugins.add_argument("name_or_path", nargs="?")
     sub.add_parser("doctor", help="check environment and configuration")
+    sub.add_parser("update", help="update DefCode from the latest GitHub main branch")
     sub.add_parser("version", help="show version")
     return parser
 
@@ -498,6 +512,8 @@ def main(argv: list[str] | None = None) -> int:
         return _setup()
     if args.action == "doctor":
         return _doctor()
+    if args.action == "update":
+        return _run_update()
     if args.action == "version":
         print(f"DefCode {__version__}")
         return 0
