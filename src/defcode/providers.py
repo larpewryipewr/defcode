@@ -1,4 +1,4 @@
-"""HTTP adapters for Ollama, OpenAI-compatible servers, OpenAI and Anthropic."""
+"""Provider adapters for native and OpenAI-compatible APIs."""
 
 from __future__ import annotations
 
@@ -30,13 +30,15 @@ def _post_json(url: str, payload: dict[str, Any], headers: dict[str, str], timeo
             message = detail or str(exc)
         raise ProviderError(f"HTTP {exc.code}: {message}") from exc
     except (URLError, TimeoutError, OSError) as exc:
-        raise ProviderError(f"Не удалось подключиться к API: {exc}") from exc
+        raise ProviderError(f"Could not connect to API: {exc}") from exc
     try:
         parsed = json.loads(raw)
     except json.JSONDecodeError as exc:
-        raise ProviderError("API вернул невалидный JSON.") from exc
+        raise ProviderError("API returned invalid JSON.") from exc
     if not isinstance(parsed, dict):
-        raise ProviderError("API вернул неожиданный формат ответа.")
+        raise ProviderError("API returned an unexpected response format.")
+    if parsed.get("error"):
+        raise ProviderError(str(parsed["error"]))
     return parsed
 
 
@@ -82,62 +84,37 @@ def _anthropic_messages(messages: list[dict[str, str]], images: list[Any]) -> li
     return result
 
 
+def _api_key(config: dict[str, Any]) -> str:
+    env_name = str(config.get("api_key_env", "")).strip()
+    if not env_name:
+        return ""
+    value = os.environ.get(env_name, "")
+    if not value and str(config.get("provider", "")) in {
+        "openai-compatible", "custom-openai", "custom-anthropic"
+    }:
+        return ""
+    if not value:
+        raise ProviderError(f"API key is not configured. Set the {env_name} environment variable.")
+    return value
+
+
 def complete(config: dict[str, Any], messages: list[dict[str, str]], system_prompt: str, images: list[Any] | None = None) -> str:
     provider = str(config.get("provider", "ollama"))
+    protocol = str(config.get("protocol", "ollama"))
     model = str(config.get("model", "")).strip()
     if not model:
-        raise ProviderError("Модель не выбрана. Укажи её командой: defcode config set model ИМЯ_МОДЕЛИ")
+        raise ProviderError("Model is not set. Use :model MODEL_NAME or open :settings.")
     image_list = images or []
     max_tokens = MODE_LIMITS.get(str(config.get("mode", "Medium")), 2048)
     timeout = int(config.get("timeout", 180))
+    base_url = str(config.get("base_url", "")).rstrip("/")
 
-    if provider in {"openai", "openai-compatible"}:
-        if provider == "openai":
-            base_url = str(config.get("openai_base_url", "https://api.openai.com/v1")).rstrip("/")
-            api_key = os.environ.get("OPENAI_API_KEY")
-        else:
-            base_url = str(config.get("base_url", "http://localhost:1234/v1")).rstrip("/")
-            api_key = os.environ.get("OPENAI_COMPATIBLE_API_KEY", "")
-        if provider == "openai" and not api_key:
-            raise ProviderError("Для OpenAI задай переменную окружения OPENAI_API_KEY.")
+    if protocol == "ollama":
+        key_env = str(config.get("api_key_env", "")).strip()
+        key = os.environ.get(key_env, "") if key_env else ""
         headers = {"Content-Type": "application/json"}
-        if api_key:
-            headers["Authorization"] = f"Bearer {api_key}"
-        payload = {
-            "model": model,
-            "messages": [{"role": "system", "content": system_prompt}] + _openai_messages(messages, image_list),
-            "stream": False,
-        }
-        payload["max_completion_tokens" if provider == "openai" else "max_tokens"] = max_tokens
-        data = _post_json(f"{base_url}/chat/completions", payload, headers, timeout)
-        try:
-            content = data["choices"][0]["message"]["content"]
-        except (KeyError, IndexError, TypeError) as exc:
-            raise ProviderError(f"Неожиданный ответ OpenAI-совместимого API: {data}") from exc
-        if isinstance(content, list):
-            return "\n".join(str(part.get("text", "")) for part in content if isinstance(part, dict))
-        return str(content or "")
-
-    if provider == "anthropic":
-        api_key = os.environ.get("ANTHROPIC_API_KEY")
-        if not api_key:
-            raise ProviderError("Для Anthropic задай переменную окружения ANTHROPIC_API_KEY.")
-        base_url = str(config.get("anthropic_base_url", "https://api.anthropic.com")).rstrip("/")
-        headers = {"Content-Type": "application/json", "x-api-key": api_key, "anthropic-version": "2023-06-01"}
-        payload = {
-            "model": model,
-            "max_tokens": max_tokens,
-            "system": system_prompt,
-            "messages": _anthropic_messages(messages, image_list),
-        }
-        data = _post_json(f"{base_url}/v1/messages", payload, headers, timeout)
-        content = data.get("content", [])
-        if isinstance(content, list):
-            return "\n".join(str(part.get("text", "")) for part in content if isinstance(part, dict) and part.get("type") == "text")
-        raise ProviderError("Anthropic вернул неожиданный формат ответа.")
-
-    if provider == "ollama":
-        base_url = str(config.get("base_url", "http://localhost:11434")).rstrip("/")
+        if key:
+            headers["Authorization"] = f"Bearer {key}"
         latest_user_index = max((i for i, item in enumerate(messages) if item.get("role") == "user"), default=-1)
         encoded_images = [encoded for _, encoded in _image_data(image_list)]
         ollama_messages: list[dict[str, Any]] = [{"role": "system", "content": system_prompt}]
@@ -147,10 +124,56 @@ def complete(config: dict[str, Any], messages: list[dict[str, str]], system_prom
                 message["images"] = encoded_images
             ollama_messages.append(message)
         payload = {"model": model, "messages": ollama_messages, "stream": False, "options": {"num_predict": max_tokens}}
-        data = _post_json(f"{base_url}/api/chat", payload, {"Content-Type": "application/json"}, timeout)
+        data = _post_json(f"{base_url}/api/chat", payload, headers, timeout)
         answer = data.get("message", {}).get("content")
         if answer is None:
-            raise ProviderError(f"Неожиданный ответ Ollama: {data}")
+            raise ProviderError(f"Unexpected Ollama response: {data}")
         return str(answer)
 
-    raise ProviderError(f"Неизвестный провайдер: {provider}")
+    key = _api_key(config)
+    if protocol == "anthropic":
+        headers = {
+            "Content-Type": "application/json",
+            "anthropic-version": "2023-06-01",
+        }
+        if key:
+            headers["x-api-key"] = key
+        payload = {
+            "model": model,
+            "max_tokens": max_tokens,
+            "system": system_prompt,
+            "messages": _anthropic_messages(messages, image_list),
+            "stream": False,
+        }
+        data = _post_json(f"{base_url}/v1/messages", payload, headers, timeout)
+        content = data.get("content", [])
+        if isinstance(content, list):
+            return "\n".join(str(part.get("text", "")) for part in content if isinstance(part, dict) and part.get("type") == "text")
+        raise ProviderError("Anthropic-compatible endpoint returned an unexpected response.")
+
+    if protocol != "openai":
+        raise ProviderError(f"Unsupported provider protocol: {protocol}")
+
+    headers = {"Content-Type": "application/json"}
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+    if provider == "openrouter":
+        headers["HTTP-Referer"] = "https://github.com/larpewryipewr/defcode"
+        headers["X-Title"] = "DefCode"
+    payload: dict[str, Any] = {
+        "model": model,
+        "messages": [{"role": "system", "content": system_prompt}] + _openai_messages(messages, image_list),
+        "stream": False,
+    }
+    if provider == "openai":
+        payload["max_completion_tokens"] = max_tokens
+    else:
+        payload["max_tokens"] = max_tokens
+    data = _post_json(f"{base_url}/chat/completions", payload, headers, timeout)
+    try:
+        content = data["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise ProviderError(f"Unexpected OpenAI-compatible response: {data}") from exc
+    if isinstance(content, list):
+        return "\n".join(str(part.get("text", "")) for part in content if isinstance(part, dict))
+    return str(content or "")

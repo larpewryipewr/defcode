@@ -185,3 +185,72 @@ python -m unittest discover -s tests -v
 - Вложения читаются с локального диска и отправляются выбранному провайдеру; учитывай политику приватности провайдера.
 - Сгенерированные файлы не выполняются автоматически.
 - Перед запуском сгенерированных программ и включением плагинов проверяй их код.
+
+
+## Provider menu and custom APIs
+
+Open the interactive settings menu with :settings (also /settings or !settings). Available presets:
+
+| Provider | API protocol | Default endpoint | Environment variable |
+|---|---|---|---|
+| Ollama | Ollama | http://localhost:11434 | No key by default |
+| OpenAI / ChatGPT models | OpenAI Chat Completions | https://api.openai.com/v1 | OPENAI_API_KEY |
+| Claude Platform | Anthropic Messages | https://api.anthropic.com | ANTHROPIC_API_KEY |
+| GLM / Z.ai | OpenAI-compatible | https://api.z.ai/api/paas/v4 | ZAI_API_KEY |
+| OpenRouter | OpenAI-compatible | https://openrouter.ai/api/v1 | OPENROUTER_API_KEY |
+| Kimi / Moonshot | OpenAI-compatible | https://api.moonshot.ai/v1 | KIMI_API_KEY |
+| OpenAI-compatible local API | OpenAI-compatible | Your local URL | OPENAI_COMPATIBLE_API_KEY |
+| Custom API | OpenAI- or Anthropic-compatible | Your URL | Your chosen variable name |
+
+Use any model ID supported by the selected provider. The ChatGPT consumer subscription is not an API key; OpenAI API access is configured separately.
+
+To add a custom endpoint: :settings -> 4. Add custom API provider. Choose OpenAI-compatible or Anthropic-compatible protocol, then enter a display name, base URL, environment variable name and model ID. DefCode stores only the environment variable name, never the API key itself.
+
+Example PowerShell session:
+
+~~~powershell
+$env:OPENROUTER_API_KEY = "your-key"
+~~~
+
+Example Unix shell:
+
+~~~sh
+export OPENROUTER_API_KEY="your-key"
+~~~
+
+GitHub Models is not an active AI provider: GitHub retired its Models playground, catalog and inference API on July 30, 2026. GitHub repository access is available through the separate GitHub plugin.
+
+## REPL command aliases
+
+Inside DefCode, all three command prefixes work (:, / and !):
+
+| Action | Commands |
+|---|---|
+| Change model | :model MODEL_ID, /model MODEL_ID, !model MODEL_ID |
+| Change mode | :mode Max, /mode Max, !mode Max |
+| Settings menu | :settings, /settings, !settings |
+| Plugin manager | :pluginmenu, /pluginmenu, !pluginmenu |
+
+Entering :model without a model ID prompts for one. Entering :mode without a value opens the mode picker.
+
+## GitHub plugin
+
+Clone the plugins repository and install its first GitHub integration:
+
+~~~bash
+git clone https://github.com/larpewryipewr/defcode-plugin.git
+defcode plugins install ./defcode-plugin/examples/github
+defcode plugins enable github
+~~~
+
+Use :pluginmenu to manage installed plugins, then try:
+
+~~~text
+:github help
+:github repo larpewryipewr/defcode
+:github issues larpewryipewr/defcode
+:github commits larpewryipewr/defcode 5
+:github file larpewryipewr/defcode README.md
+~~~
+
+Public repository information works without a token within GitHub's unauthenticated API limits. Set GITHUB_TOKEN or GH_TOKEN in the OS environment for private repositories. This first version uses read-only GitHub API requests.
