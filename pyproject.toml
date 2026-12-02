@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "defcode-terminal"
+version = "0.1.0"
+description = "Cross-platform terminal AI coding assistant"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Proprietary - see repository terms" }
+authors = [{ name = "DefCode contributors" }]
+dependencies = []
+
+[project.optional-dependencies]
+pdf = ["pypdf>=5"]
+build = ["pyinstaller>=6"]
+test = ["pytest>=8"]
+
+[project.scripts]
+defcode = "defcode.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
