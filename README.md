@@ -9,7 +9,7 @@ DefCode is a cross-platform AI coding assistant with terminal clients and a nati
 This release distinguishes three clients:
 
 - **DefCode Lite 0.1.9** — Python CLI and Python plugin runtime. Install with `./install.sh` or `install.ps1`.
-- **DefCode Full 0.9.0-rust** — native Rust terminal client with its own `.RUST` plugin manager. Its current AI/provider and advanced file-extraction path still delegates to the installed Lite engine; the Rust client is not yet a completely independent AI runtime.
+- **DefCode Full 0.1.9-rust** — native Rust terminal client with its own `.RUST` plugin manager. Its current AI/provider and advanced file-extraction path still delegates to the installed Lite engine; the Rust client is not yet a completely independent AI runtime.
 - **DefCode GUI 0.1.9** — native Rust desktop UI with a workspace/history rail, Aurora-style background, bottom navigation, native file picker and a Plugin Manager page.
 
 ### Files, usage and request statistics
