@@ -100,7 +100,7 @@ class PluginManager:
             manifest = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
             raise ValueError(f"DEF-файл должен содержать корректный JSON: {path}") from exc
-        if not isinstance(manifest, dict) or manifest.get("format", "DEF").upper() != "DEF":
+        if not isinstance(manifest, dict) or not isinstance(manifest.get("format", "DEF"), str) or manifest.get("format", "DEF").upper() != "DEF":
             raise ValueError("Ожидается формат DEF (JSON с format: DEF).")
         if manifest.get("api_version", 1) != 1:
             raise ValueError("Несовместимая версия DEF Plugin API; ожидается api_version: 1.")
