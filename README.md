@@ -14,13 +14,13 @@ This release distinguishes three clients:
 
 ### Files, usage and request statistics
 
-Lite's attachment pipeline supports source/text files, PDFs (install the `pdf` extra), Office files (`.docx`, `.pptx`, `.xlsx`), images and videos (FFmpeg needed to extract video frames). Attach files with `:attach PATH` in the CLI or `--attach PATH` in a one-shot command. The GUI and Pet use the same Lite attachment processor. Image/video understanding still depends on the selected model supporting visual input.
+Lite's attachment pipeline supports source/text files, PDFs (install the `pdf` extra), Microsoft Office files (`.docx`, `.pptx`, `.xlsx`), OpenDocument files (`.odt`, `.odp`, `.ods`), images and videos (FFmpeg needed to extract video frames). Attach files with `:attach PATH` in the CLI or `--attach PATH` in a one-shot command. The GUI and Pet use the same Lite attachment processor. Image/video understanding still depends on the selected model supporting visual input.
 
 Each completed AI request displays duration and token usage. Provider-returned usage is displayed as an exact count. When a provider does not return token usage, Lite displays a `~` estimate based on text length; it is not a tokenizer-exact count. The time shown is the provider request duration.
 
 ### Desktop pet
 
-The separate `defcode-pet` program shows an animated mascot in an always-on-top companion window. It accepts a prompt and file attachments and sends them to the same configured Lite model engine. The pet window can be dragged around the desktop. On Wayland, always-on-top placement is controlled by the compositor; this is a companion window, not a global overlay that freely traverses every monitor.
+The separate `defcode-pet` program shows an animated mascot in a borderless, translucent, always-on-top window. It moves around the current monitor, can be paused/resumed, reacts to clicks and request results, and accepts prompts plus file attachments. Request duration and token usage are shown with the answer. Some desktop compositors (notably configurations that restrict global window positioning) may limit automatic movement; this is a floating companion window, not a wallpaper process or a multi-monitor overlay.
 
 Install/build:
 - Linux/Fedora: `./rustapp.sh`
