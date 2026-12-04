@@ -1,8 +1,6 @@
 # DefCode 0.1.7
 
-<p align="center">
-  <img src="assets/defcode-logo.webp" alt="DefCode logo" width="180">
-</p>
+<table><tr><td align="center"><img src="assets/defcode-dark.svg" alt="DefCode dark logo" width="420"></td><td align="center"><img src="assets/defcode-light.svg" alt="DefCode light logo" width="420"></td></tr></table>
 
 DefCode is a cross-platform AI coding assistant with a terminal interface, workspace scanner, SDK discovery and automatic project-file generation.
 
