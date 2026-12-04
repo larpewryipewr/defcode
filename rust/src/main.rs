@@ -278,6 +278,6 @@ impl ExpandHome for PathBuf { fn expand_home(&self)->PathBuf { let s=self.to_str
 fn main(){
     let args:Vec<String>=env::args().skip(1).collect();
     if args.iter().any(|a|a=="--version"||a=="-V"){println!("DefCode Full {VERSION}");return}
-    if args.iter().any(|a|a=="--help"||a=="-h"){println!("DefCode Rust UI\nUsage: defcode-rs [--version|--help]\nCommands inside: :attach PATH, :theme dark|light, :model ID, :mode MODE, :quit");return}
+    if args.iter().any(|a|a=="--help"||a=="-h"){println!("DefCode Rust UI\nUsage: defcode-rs [--version|--help]\nCommands inside: :attach PATH, :theme dark|light, :model ID, :mode MODE, :plugins, :quit");return}
     let code=if args.is_empty(){run_repl()}else if args[0]=="plugins" { rust_plugin_command(&args[1..]); 0 } else if args[0]=="pluginmenu" { rust_plugin_command(&[]); 0 } else {call_engine(&args)}; if code!=0{std::process::exit(code)}
 }
