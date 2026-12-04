@@ -1,8 +1,16 @@
-# DefCode 0.1.7
+# DefCode 0.1.8
 
 <table><tr><td align="center"><img src="assets/defcode-dark.svg" alt="DefCode dark logo" width="420"></td><td align="center"><img src="assets/defcode-light.svg" alt="DefCode light logo" width="420"></td></tr></table>
 
-DefCode is a cross-platform AI coding assistant with a terminal interface, workspace scanner, SDK discovery and automatic project-file generation.
+DefCode is a cross-platform AI coding assistant with terminal clients and a native Rust desktop application for Linux and Windows, plus workspace scanning, SDK discovery and automatic project-file generation.
+
+## What's new in 0.1.8
+
+- Native Rust desktop GUI for Linux and Windows in `desktop/` (separate from terminal UI).
+- Aurora-inspired background, history sidebar, bottom navigation, prompt composer, dark/light themes and six languages.
+- Multi-file attachments from a native file picker; existing DefCode attachment handling processes text, PDFs, office docs, photos and videos (FFmpeg required for video frames).
+- GUI settings reuse the terminal provider/model config. Session-entered API keys are not written to disk.
+- New GitHub Actions workflow builds desktop binaries for Windows and Linux.
 
 ## What's new in 0.1.7
 
@@ -263,3 +271,24 @@ Python CI runs on Windows, Linux and macOS. Rust UI builds run on Windows and Ub
 - Generated paths are relative and checked against traversal.
 - Generated files are never executed automatically.
 - Plugins run with the current user's permissions and are not sandboxed. Review plugin source before enabling.
+
+
+## Native desktop application (Rust)
+
+The repository now includes a separate, windowed Rust application. It is not the terminal interface and does not open a terminal window. The desktop UI is implemented with eframe/egui and has an Aurora-inspired backdrop, a left history column, bottom navigation and an AI prompt composer.
+
+### Build on Linux or Windows
+
+```sh
+cargo build --release --manifest-path desktop/Cargo.toml
+```
+
+The binary is `desktop/target/release/defcode-desktop` on Linux and `desktop/target/release/defcode-desktop.exe` on Windows. The GitHub Actions workflow named **Desktop builds** also creates downloadable binaries for both systems.
+
+The GUI reuses the configured DefCode engine for AI requests and the same provider/model configuration as the terminal client. It launches the engine with argument arrays rather than a shell. Use `DEFCODE_ENGINE` to point to a non-standard engine executable. API keys entered in the GUI are held for that app session only; they are not saved to `config.json`.
+
+The native file picker supports multiple files. Existing DefCode attachment processing handles supported text and office files, PDFs, photos and videos; video-frame extraction requires FFmpeg. Image understanding depends on the selected provider/model supporting image input.
+
+### 21st.dev-inspired layout
+
+The GUI adapts the design ideas of [Aurora Background](https://21st.dev/@manuarora700/components/aurora-background), [Bottom Nav Bar](https://21st.dev/@arunachalam/components/bottom-nav-bar) and [AI Prompt Box](https://21st.dev/@jahed/components/ai-prompt-box) to a native Rust/egui application. These linked components are React/Tailwind components, so their web source is not embedded in the Rust application.
