@@ -1,4 +1,4 @@
-# Build and install DefCode Rust Terminal UI on Windows.
+# Build and install DefCode Full Rust Terminal UI on Windows.
 [CmdletBinding()]
 param()
 
@@ -62,7 +62,7 @@ try {
         $env:DEFCODE_ENGINE = $Engine
     }
     $env:Path = "$BinDir;$env:Path"
-    Write-Host "[DefCode] Rust terminal UI 0.1.8 installed." -ForegroundColor Green
+    Write-Host "[DefCode] Rust terminal UI 0.9.0-rust installed." -ForegroundColor Green
     Write-Host "Run: defcode-rs"
     Write-Host "The Python DefCode engine is required for AI requests."
 } finally {
