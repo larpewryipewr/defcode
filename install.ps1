@@ -6,7 +6,7 @@ $ErrorActionPreference = "Stop"
 $culture = if ($env:LC_ALL) { $env:LC_ALL } elseif ($env:LANG) { $env:LANG } else { (Get-Culture).Name }
 $lang = if ($culture -match "^ru") { "ru" } elseif ($culture -match "^nl") { "nl" } elseif ($culture -match "^de") { "de" } elseif ($culture -match "^es") { "es" } elseif ($culture -match "^fr") { "fr" } else { "en" }
 $nextLabel = @{en="Next steps:";ru="Следующие шаги:";nl="Volgende stappen:";de="Nächste Schritte:";es="Siguientes pasos:";fr="Étapes suivantes :"}[$lang]
-$doneLabel = @{en="DefCode 0.1.9 installed successfully.";ru="DefCode 0.1.9 успешно установлен.";nl="DefCode 0.1.9 is succesvol geïnstalleerd.";de="DefCode 0.1.9 wurde erfolgreich installiert.";es="DefCode 0.1.9 se instaló correctamente.";fr="DefCode 0.1.9 installé avec succès."}[$lang]
+$doneLabel = @{en="DefCode Lite 0.1.9 installed successfully.";ru="DefCode Lite 0.1.9 успешно установлен.";nl="DefCode Lite 0.1.9 is succesvol geïnstalleerd.";de="DefCode Lite 0.1.9 wurde erfolgreich installiert.";es="DefCode Lite 0.1.9 se instaló correctamente.";fr="DefCode Lite 0.1.9 installé avec succès."}[$lang]
 $RepoArchive = "https://github.com/larpewryipewr/defcode/archive/refs/heads/main.zip"
 $InstallDir = if ($env:DEFCODE_HOME) { $env:DEFCODE_HOME } else { Join-Path $env:LOCALAPPDATA "DefCode" }
 $VenvDir = Join-Path $InstallDir "venv"
@@ -120,9 +120,11 @@ try {
     Write-Host ""
     Write-Host "The user PATH has been updated. Reopen terminals to use DefCode there."
     $videoLabel = @{en="For video attachments, install FFmpeg separately.";ru="Для обработки видео отдельно установи FFmpeg.";nl="Installeer FFmpeg apart voor videoverwerking.";de="Installiere FFmpeg separat für die Videoverarbeitung.";es="Instala FFmpeg por separado para procesar vídeos.";fr="Installez FFmpeg séparément pour traiter les vidéos."}[$lang]
-    $rustLabel = @{en="DefCode Full Rust CLI: .\rust.ps1 (Git, Rust/Cargo and DefCode Lite engine required).\n  Desktop GUI + Pet: .\rustapp.ps1 (Rust/Cargo required).";ru="DefCode Full Rust CLI: .\rust.ps1 (нужны Git, Rust/Cargo и DefCode Lite engine).";nl="Rust-interface: .\installrust.ps1 (Git en Rust/Cargo vereist).";de="Rust-Oberfläche: .\installrust.ps1 (Git und Rust/Cargo erforderlich).";es="Interfaz Rust: .\installrust.ps1 (requiere Git y Rust/Cargo).";fr="Interface Rust : .\installrust.ps1 (Git et Rust/Cargo requis)."}[$lang]
+    $rustLabel = @{en="DefCode Full Rust CLI: .\rust.ps1 (Git, Rust/Cargo and DefCode Lite engine required).";ru="DefCode Full Rust CLI: .\rust.ps1 (нужны Git, Rust/Cargo и DefCode Lite engine).";nl="DefCode Full Rust CLI: .\rust.ps1 (Git, Rust/Cargo en DefCode Lite engine vereist).";de="DefCode Full Rust CLI: .\rust.ps1 (Git, Rust/Cargo und DefCode Lite engine erforderlich).";es="DefCode Full Rust CLI: .\rust.ps1 (requiere Git, Rust/Cargo y DefCode Lite engine).";fr="DefCode Full Rust CLI : .\rust.ps1 (Git, Rust/Cargo et DefCode Lite engine requis)."}[$lang]
+    $guiLabel = @{en="Desktop GUI + Pet: .\rustapp.ps1 (Rust/Cargo required).";ru="Desktop GUI + Pet: .\rustapp.ps1 (нужен Rust/Cargo).";nl="Desktop GUI + Pet: .\rustapp.ps1 (Rust/Cargo vereist).";de="Desktop GUI + Pet: .\rustapp.ps1 (Rust/Cargo erforderlich).";es="Desktop GUI + Pet: .\rustapp.ps1 (requiere Rust/Cargo).";fr="Desktop GUI + Pet : .\rustapp.ps1 (Rust/Cargo requis)."}[$lang]
     Write-Host $videoLabel
     Write-Host $rustLabel
+    Write-Host $guiLabel
     & (Join-Path $ScriptsDir "defcode.exe") --version
 } finally {
     if (Test-Path $tempDir) {
