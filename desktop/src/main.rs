@@ -1,7 +1,7 @@
 use eframe::egui;
 use std::env;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
@@ -329,7 +329,8 @@ impl DefCodeApp {
                         });
                     });
                 }
-                ui.add(egui::TextEdit::multiline(&mut self.input).desired_rows(3).desired_width(f32::INFINITY).hint_text(self.tr("message")));
+                let message_hint = self.tr("message");
+                ui.add(egui::TextEdit::multiline(&mut self.input).desired_rows(3).desired_width(f32::INFINITY).hint_text(message_hint));
             });
         });
     }
