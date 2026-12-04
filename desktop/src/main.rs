@@ -321,7 +321,7 @@ impl DefCodeApp {
                         ui.horizontal(|ui| {
                             let mut remove = None;
                             for (i,path) in self.attachments.iter().enumerate() {
-                                ui.label(path.file_name().unwrap_or_default().to_string_lossy());
+                                ui.label(path.file_name().map(|name| name.to_string_lossy().to_string()).unwrap_or_else(|| path.display().to_string()));
                                 if ui.small_button("×").clicked() { remove=Some(i); }
                             }
                             if let Some(i)=remove { self.attachments.remove(i); }
@@ -341,7 +341,14 @@ impl DefCodeApp {
         } else {
             [egui::Color32::from_rgba_unmultiplied(75,95,210,35),egui::Color32::from_rgba_unmultiplied(120,60,180,28),egui::Color32::from_rgba_unmultiplied(30,150,155,22)]
         };
-        let points=[egui::pos2(rect.left()+rect.width()*0.72,rect.top()+90.0),egui::pos2(rect.left()+rect.width()*0.48,rect.top()+rect.height()*0.66),egui::pos2(rect.left()+rect.width()*0.92,rect.top()+rect.height()*0.78)];
+        let time=ui.ctx().input(|input| input.time) as f32;
+        let drift=(time*0.17).sin()*0.035;
+        let sweep=(time*0.13).cos()*0.045;
+        let points=[
+            egui::pos2(rect.left()+rect.width()*(0.72+drift),rect.top()+90.0+(time*0.3).sin()*10.0),
+            egui::pos2(rect.left()+rect.width()*(0.48+sweep),rect.top()+rect.height()*0.66),
+            egui::pos2(rect.left()+rect.width()*(0.92-drift),rect.top()+rect.height()*(0.78+sweep*0.35))
+        ];
         for (center,color) in points.iter().zip(colors.iter()) {
             for step in (1..=5).rev() {
                 painter.circle_filled(*center, 45.0*step as f32, egui::Color32::from_rgba_unmultiplied(color.r(),color.g(),color.b(),color.a()/step as u8));
@@ -358,7 +365,7 @@ impl eframe::App for DefCodeApp {
             self.status.clear();
         }
         ctx.set_visuals(if self.light { egui::Visuals::light() } else { egui::Visuals::dark() });
-        if self.busy { ctx.request_repaint_after(Duration::from_millis(120)); }
+        ctx.request_repaint_after(Duration::from_millis(90));
 
         egui::TopBottomPanel::top("header").show(ctx, |ui| {
             ui.horizontal(|ui| {
