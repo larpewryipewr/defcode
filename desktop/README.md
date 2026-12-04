@@ -1,4 +1,4 @@
-# DefCode Desktop 0.1.8
+# DefCode Desktop 0.1.9
 
 Native desktop GUI written in Rust with eframe/egui. It is a separate application from the terminal UI and builds for Linux and Windows.
 
@@ -58,3 +58,12 @@ Open PowerShell in the repository root:
 ```
 
 This builds the GUI, installs it under `%LOCALAPPDATA%\Programs\DefCode`, and creates shortcuts on the Desktop and in the Start Menu.
+
+
+## DefCode Pet
+
+The `defcode-pet` companion is a separate always-on-top native window with a small animated mascot. It accepts a typed prompt and optional file attachments, sends them to DefCode Lite's configured AI engine, and displays the answer and request metrics. The window can be dragged around the desktop. On Wayland, compositor policies may limit its always-on-top behavior.
+
+Build both binaries with `cargo build --release --manifest-path desktop/Cargo.toml --bins`. Use `./rustapp.sh` on Linux or `./rustapp.ps1` on Windows to install the GUI and Pet shortcuts.
+
+The native GUI Plugin Manager installs `.DEF` and `.PY` through DefCode Lite, and delegates `.RUST` installation to the DefCode Full command when `defcode-rs` is installed.
