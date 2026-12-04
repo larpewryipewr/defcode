@@ -671,7 +671,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.action == "update":
         return _run_update()
     if args.action == "version":
-        print(f"DefCode {__version__}")
+        print(f"DefCode Lite {__version__}")
         return 0
     if args.action == "config":
         config = load_config()
