@@ -11,3 +11,4 @@ dist/
 defcode-output/
 .env
 rust/target/
+desktop/target/
