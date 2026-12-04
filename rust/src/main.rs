@@ -3,7 +3,7 @@ use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
-const VERSION: &str = "0.1.7";
+const VERSION: &str = "0.1.8";
 
 #[derive(Clone, Copy, PartialEq)]
 enum Lang { En, Ru, Nl, De, Es, Fr }
@@ -64,11 +64,8 @@ fn parse_words(s: &str) -> Vec<String> {
     if escape {cur.push('\\')} if !cur.is_empty(){out.push(cur)} out
 }
 fn logo() {
-    println!("       █████████");
-    println!("       ██ ▌  ▌ ██");
-    println!("       ██      ██");
-    println!("       █████████");
-    println!("          DefCode");
+    println!("████████████████████████\n████████████████████████\n████████████████████████\n█████  ██████████  ████████\n█████  ██████████  ████████\n█████  ██████████  ████████\n█████  ██████████  ████████\n████████████████████████\n████████████████████████\n████████████████████████\n████████████████████████\n████████████████████████");
+    println!("                         DefCode");
 }
 fn render(theme: Theme, history: &[String], attached: &[String]) {
     let (fg,muted,accent,reset)=match theme {Theme::Dark=>("\x1b[97m","\x1b[90m","\x1b[96m","\x1b[0m"),Theme::Light=>("\x1b[30m","\x1b[90m","\x1b[34m","\x1b[0m")};
