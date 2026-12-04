@@ -318,7 +318,7 @@ def _check_command(command: str) -> None:
     decision = assess_command(command)
     status = "RECOGNIZED" if decision.allowed else "BLOCKED / NOT RUN"
     print(f"{status}: {decision.reason}")
-    print("DefCode 0.1.5 does not execute arbitrary shell commands.")
+    print("DefCode 0.1.7 does not execute arbitrary shell commands.")
 
 
 def _run_agent(config: dict[str, Any], prompt: str, workspace_override: str | None = None) -> int:
