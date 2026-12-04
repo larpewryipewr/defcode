@@ -176,7 +176,7 @@ def complete(config: dict[str, Any], messages: list[dict[str, str]], system_prom
         data = _post_json(f"{base_url}/v1/messages", payload, headers, timeout)
         content = data.get("content", [])
         if isinstance(content, list):
-            return "\n".join(str(part.get("text", "")) for part in content if isinstance(part, dict) and part.get("type") == "text")
+            return _finish("\\n".join(str(part.get("text", "")) for part in content if isinstance(part, dict) and part.get("type") == "text"), data, return_metadata, "anthropic")
         raise ProviderError("Anthropic-compatible endpoint returned an unexpected response.")
 
     if protocol != "openai":
@@ -203,5 +203,5 @@ def complete(config: dict[str, Any], messages: list[dict[str, str]], system_prom
     except (KeyError, IndexError, TypeError) as exc:
         raise ProviderError(f"Unexpected OpenAI-compatible response: {data}") from exc
     if isinstance(content, list):
-        return "\n".join(str(part.get("text", "")) for part in content if isinstance(part, dict))
-    return str(content or "")
+        return _finish("\\n".join(str(part.get("text", "")) for part in content if isinstance(part, dict)), data, return_metadata, "openai")
+    return _finish(str(content or ""), data, return_metadata, "openai")
