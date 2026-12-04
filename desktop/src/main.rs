@@ -191,13 +191,13 @@ impl DefCodeApp {
             if let Err(error) = fs::create_dir_all(parent) { self.status = format!("Cannot create config folder: {error}"); return; }
         }
         let value = serde_json::json!({
-            "provider": self.settings.provider,
-            "model": self.settings.model,
-            "base_url": self.settings.base_url,
-            "protocol": self.settings.protocol,
-            "api_key_env": self.settings.api_key_env,
-            "mode": self.settings.mode,
-            "workspace": self.settings.workspace,
+            "provider": self.settings.provider.clone(),
+            "model": self.settings.model.clone(),
+            "base_url": self.settings.base_url.clone(),
+            "protocol": self.settings.protocol.clone(),
+            "api_key_env": self.settings.api_key_env.clone(),
+            "mode": self.settings.mode.clone(),
+            "workspace": self.settings.workspace.clone(),
             "timeout": self.settings.timeout,
         });
         match fs::write(&path, format!("{}\n", serde_json::to_string_pretty(&value).unwrap_or_default())) {
@@ -304,7 +304,7 @@ impl DefCodeApp {
                         } else if user { egui::Color32::from_rgb(43,54,78) } else { egui::Color32::from_rgb(35,38,48) };
                         egui::Frame::group(ui.style()).fill(bubble).show(ui, |ui| {
                             ui.label(egui::RichText::new(if user {"You"} else {"DefCode"}).strong());
-                            ui.add(egui::Label::new(&item.text).wrap());
+                            ui.add(egui::Label::new(item.text.clone()).wrap());
                         });
                         ui.add_space(7.0);
                     }
