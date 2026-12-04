@@ -3,6 +3,10 @@
 param()
 
 $ErrorActionPreference = "Stop"
+$culture = if ($env:LC_ALL) { $env:LC_ALL } elseif ($env:LANG) { $env:LANG } else { (Get-Culture).Name }
+$lang = if ($culture -match "^ru") { "ru" } elseif ($culture -match "^nl") { "nl" } elseif ($culture -match "^de") { "de" } elseif ($culture -match "^es") { "es" } elseif ($culture -match "^fr") { "fr" } else { "en" }
+$nextLabel = @{en="Next steps:";ru="Следующие шаги:";nl="Volgende stappen:";de="Nächste Schritte:";es="Siguientes pasos:";fr="Étapes suivantes :"}[$lang]
+$doneLabel = @{en="DefCode 0.1.6 installed successfully.";ru="DefCode 0.1.6 успешно установлен.";nl="DefCode 0.1.6 is succesvol geïnstalleerd.";de="DefCode 0.1.6 wurde erfolgreich installiert.";es="DefCode 0.1.6 se instaló correctamente.";fr="DefCode 0.1.6 installé avec succès."}[$lang]
 $RepoArchive = "https://github.com/larpewryipewr/defcode/archive/refs/heads/main.zip"
 $InstallDir = if ($env:DEFCODE_HOME) { $env:DEFCODE_HOME } else { Join-Path $env:LOCALAPPDATA "DefCode" }
 $VenvDir = Join-Path $InstallDir "venv"
@@ -108,15 +112,15 @@ try {
         $env:Path = "$ScriptsDir;$env:Path"
     }
 
-    Write-Info "DefCode 0.1.5 was installed successfully."
+    Write-Info $doneLabel
     Write-Host ""
-    Write-Host "Next steps:" -ForegroundColor Green
+    Write-Host $nextLabel -ForegroundColor Green
     Write-Host "  defcode setup"
     Write-Host "  defcode doctor"
     Write-Host ""
     Write-Host "The user PATH has been updated. Reopen terminals to use DefCode there."
     Write-Host "For video attachments, install FFmpeg separately."
-    Write-Host "Optional Rust terminal UI: run .\rust.ps1 (requires Rust/Cargo)."
+    Write-Host "Rust UI: run .\installrust.ps1 (requires Git and Rust/Cargo)."
     & (Join-Path $ScriptsDir "defcode.exe") --version
 } finally {
     if (Test-Path $tempDir) {
