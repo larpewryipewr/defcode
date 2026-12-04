@@ -87,12 +87,12 @@ esac
 say ""
 LANG_TAG="${LC_ALL:-${LC_MESSAGES:-${LANG:-en}}}"
 case "$LANG_TAG" in
-  ru*) DONE="DefCode 0.1.9 успешно установлен."; NEXT="Следующие шаги:"; VIDEO="Для обработки видео отдельно установи FFmpeg."; RUST="DefCode Full Rust CLI: ./rust.sh (нужны Git, Rust/Cargo и DefCode Lite engine).\n  Desktop GUI + Pet: ./rustapp.sh (нужен Rust/Cargo)." ;;
-  nl*) DONE="DefCode 0.1.9 is succesvol geïnstalleerd."; NEXT="Volgende stappen:"; VIDEO="Installeer FFmpeg apart voor videoverwerking."; RUST="Rust-interface: ./installrust.sh (Git en Rust/Cargo vereist)." ;;
-  de*) DONE="DefCode 0.1.9 wurde erfolgreich installiert."; NEXT="Nächste Schritte:"; VIDEO="Installiere FFmpeg separat für die Videoverarbeitung."; RUST="Rust-Oberfläche: ./installrust.sh (Git und Rust/Cargo erforderlich)." ;;
-  es*) DONE="DefCode 0.1.9 se instaló correctamente."; NEXT="Siguientes pasos:"; VIDEO="Instala FFmpeg por separado para procesar vídeos."; RUST="Interfaz Rust: ./installrust.sh (requiere Git y Rust/Cargo)." ;;
-  fr*) DONE="DefCode 0.1.9 installé avec succès."; NEXT="Étapes suivantes :"; VIDEO="Installez FFmpeg séparément pour traiter les vidéos."; RUST="Interface Rust : ./installrust.sh (Git et Rust/Cargo requis)." ;;
-  *) DONE="DefCode 0.1.9 installed successfully."; NEXT="Next steps:"; VIDEO="Install FFmpeg separately for video attachments."; RUST="DefCode Full Rust CLI: run ./rust.sh (Git, Rust/Cargo and DefCode Lite engine required).\n  Desktop GUI + Pet: run ./rustapp.sh (Rust/Cargo required)." ;;
+  ru*) DONE="DefCode Lite 0.1.9 успешно установлен."; NEXT="Следующие шаги:"; VIDEO="Для обработки видео отдельно установи FFmpeg."; RUST="DefCode Full Rust CLI: ./rust.sh (нужны Git, Rust/Cargo и DefCode Lite engine).\n  Desktop GUI + Pet: ./rustapp.sh (нужен Rust/Cargo)." ;;
+  nl*) DONE="DefCode Lite 0.1.9 is succesvol geïnstalleerd."; NEXT="Volgende stappen:"; VIDEO="Installeer FFmpeg apart voor videoverwerking."; RUST="DefCode Full Rust CLI: ./rust.sh (Git, Rust/Cargo en DefCode Lite engine vereist).\n  Desktop GUI + Pet: ./rustapp.sh (Rust/Cargo vereist)." ;;
+  de*) DONE="DefCode Lite 0.1.9 wurde erfolgreich installiert."; NEXT="Nächste Schritte:"; VIDEO="Installiere FFmpeg separat für die Videoverarbeitung."; RUST="DefCode Full Rust CLI: ./rust.sh (Git, Rust/Cargo und DefCode Lite engine erforderlich).\n  Desktop GUI + Pet: ./rustapp.sh (Rust/Cargo erforderlich)." ;;
+  es*) DONE="DefCode Lite 0.1.9 se instaló correctamente."; NEXT="Siguientes pasos:"; VIDEO="Instala FFmpeg por separado para procesar vídeos."; RUST="DefCode Full Rust CLI: ./rust.sh (requiere Git, Rust/Cargo y DefCode Lite engine).\n  Desktop GUI + Pet: ./rustapp.sh (requiere Rust/Cargo)." ;;
+  fr*) DONE="DefCode Lite 0.1.9 installé avec succès."; NEXT="Étapes suivantes :"; VIDEO="Installez FFmpeg séparément pour traiter les vidéos."; RUST="DefCode Full Rust CLI : ./rust.sh (Git, Rust/Cargo et DefCode Lite engine requis).\n  Desktop GUI + Pet : ./rustapp.sh (Rust/Cargo requis)." ;;
+  *) DONE="DefCode Lite 0.1.9 installed successfully."; NEXT="Next steps:"; VIDEO="Install FFmpeg separately for video attachments."; RUST="DefCode Full Rust CLI: run ./rust.sh (Git, Rust/Cargo and DefCode Lite engine required).\n  Desktop GUI + Pet: run ./rustapp.sh (Rust/Cargo required)." ;;
 esac
 say "$DONE"
 say "$NEXT"
