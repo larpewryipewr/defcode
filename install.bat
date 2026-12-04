@@ -23,6 +23,6 @@ if not "%EXIT_CODE%"=="0" (
     exit /b %EXIT_CODE%
 )
 echo.
-echo DefCode 0.1.5 Python engine installed.
-echo Optional Rust terminal UI: run rust.ps1 in PowerShell after installing Rust/Cargo.
+echo DefCode 0.1.6 Python engine installed.
+echo Optional Rust UI: run installrust.ps1 in PowerShell after installing Git and Rust/Cargo.
 exit /b 0
