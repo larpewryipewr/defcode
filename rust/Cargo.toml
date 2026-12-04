@@ -1,6 +1,6 @@
 [package]
 name = "defcode-rs"
-version = "0.1.5"
+version = "0.1.7"
 edition = "2021"
 description = "DefCode terminal UI launcher written in Rust"
 license = "LicenseRef-Proprietary"
