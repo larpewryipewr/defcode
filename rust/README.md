@@ -1,4 +1,4 @@
-# DefCode Rust Terminal UI 0.1.8
+# DefCode Full Rust Terminal UI 0.9.0-rust
 
 The Rust frontend provides a split terminal layout with a history column and chat panel, a compact ASCII face mark, system-locale translations (English, Russian, Dutch, German, Spanish and French), and dark/light themes.
 
@@ -39,3 +39,10 @@ The windowed Rust application is in the repository's `desktop/` directory. It is
 ```sh
 cargo build --release --manifest-path desktop/Cargo.toml
 ```
+
+
+## Native Rust plugin manager
+
+Use `:plugins` / `:pluginmenu` to view installed packages. `:plugins install FILE.DEF` imports a portable data-only DEF manifest; `:plugins install FILE.RUST` compiles Rust source into the user's plugin directory. Enable a plugin with `:plugins enable NAME`. Run a native plugin explicitly with `:plugins run NAME [ARGS]`; DefCode asks for a `RUN` confirmation because compiled plugins execute with the current user's permissions. `:plugins disable NAME` disables it. Python `.PY` plugins are a DefCode Lite feature, not a Rust Full plugin format.
+
+The Rust terminal user interface and Rust plugin manager are native. In this release, provider requests and complex file extraction still use the installed DefCode Lite engine as a backend; this is not yet a completely independent Rust AI runtime.
