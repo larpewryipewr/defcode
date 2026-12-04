@@ -16,6 +16,9 @@ cargo build --release --manifest-path "$ROOT/desktop/Cargo.toml"
 
 mkdir -p "$BIN_DIR" "$APP_DIR" "$DESKTOP_DIR" "$ICON_DIR"
 install -m 755 "$ROOT/desktop/target/release/defcode-desktop" "$BIN_DIR/defcode-desktop"
+if [ -x "$ROOT/desktop/target/release/defcode-pet" ]; then
+  install -m 755 "$ROOT/desktop/target/release/defcode-pet" "$BIN_DIR/defcode-pet"
+fi
 
 cat > "$DESKTOP_DIR/defcode.desktop" <<EOF
 [Desktop Entry]
@@ -31,6 +34,19 @@ Categories=Development;Utility;
 StartupNotify=true
 EOF
 
+cat > "$DESKTOP_DIR/defcode-pet.desktop" <<EOF
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=DefCode Pet
+Comment=Animated AI desktop companion
+Exec=$BIN_DIR/defcode-pet
+Icon=defcode
+Terminal=false
+Categories=Utility;
+StartupNotify=true
+EOF
+
 cat > "$ICON_DIR/defcode.svg" <<'SVG'
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7c5cff"/><stop offset="1" stop-color="#22c5b5"/></linearGradient></defs>
@@ -40,7 +56,7 @@ cat > "$ICON_DIR/defcode.svg" <<'SVG'
 </svg>
 SVG
 
-chmod 644 "$DESKTOP_DIR/defcode.desktop" "$ICON_DIR/defcode.svg"
+chmod 644 "$DESKTOP_DIR/defcode.desktop" "$DESKTOP_DIR/defcode-pet.desktop" "$ICON_DIR/defcode.svg"
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database "$DESKTOP_DIR" >/dev/null 2>&1 || true
 fi
@@ -49,4 +65,5 @@ echo
 echo "DefCode Desktop installed."
 echo "App menu: search for DefCode"
 echo "Command: $BIN_DIR/defcode-desktop"
+echo "Pet: $BIN_DIR/defcode-pet"
 case ":$PATH:" in *":$BIN_DIR:"*) ;; *) echo "Add ~/.local/bin to PATH if you want to launch it by command." ;; esac
