@@ -1,4 +1,4 @@
-# DefCode Rust Terminal UI 0.1.7
+# DefCode Rust Terminal UI 0.1.8
 
 The Rust frontend provides a split terminal layout with a history column and chat panel, a compact ASCII face mark, system-locale translations (English, Russian, Dutch, German, Spanish and French), and dark/light themes.
 
@@ -30,3 +30,12 @@ cargo build --release
 - :model ID, :mode MODE, :settings, :pluginmenu, :sdk, :workspace PATH, :agent DESCRIPTION, :update, :help, :quit.
 
 Supported attachments are handled by the Python engine: source/text files and supported office documents are extracted; PNG/JPG/WEBP/GIF images are sent to vision-capable providers; videos are sampled into up to four frames using FFmpeg. Install FFmpeg separately for video support.
+
+
+## Separate desktop GUI
+
+The windowed Rust application is in the repository's `desktop/` directory. It is a different target from this terminal client. Build it from the repository root with:
+
+```sh
+cargo build --release --manifest-path desktop/Cargo.toml
+```
