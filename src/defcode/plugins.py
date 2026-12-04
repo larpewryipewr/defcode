@@ -212,7 +212,7 @@ class PluginManager:
                     manifest = self._def_manifest(self.plugins_dir / plugin_id)
                     text = manifest.get("system_prompt", "")
                     if text:
-                        self.context.add_system_prompt(f"[DEF plugin: {manifest['name']}]\\n{text}")
+                        self.context.add_system_prompt(f"[DEF plugin: {manifest['name']}]\n{text}")
                     continue
                 directory = self.plugins_dir / plugin_id
                 manifest = self._manifest(directory)
