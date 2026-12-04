@@ -1,4 +1,4 @@
-# DefCode 0.1.6
+# DefCode 0.1.7
 
 <p align="center">
   <img src="assets/defcode-logo.webp" alt="DefCode logo" width="180">
@@ -6,11 +6,11 @@
 
 DefCode is a cross-platform AI coding assistant with a terminal interface, workspace scanner, SDK discovery and automatic project-file generation.
 
-## What's new in 0.1.6
+## What's new in 0.1.7
 
-- GitHub-cloning Rust installer (`installrust.sh`).
-- System-locale translations for English, Russian, Dutch, German, Spanish and French.
-- Split history/chat terminal layout, dark/light themes and file/photo/video attachments in Rust UI.
+- GitHub-cloning Rust installer (`installrust.sh`) with a clone → install → build flow.
+- System-locale translations for English, Russian, Dutch, German, Spanish and French across shell, PowerShell and Rust terminal UI.
+- Split history/chat terminal layout, dark/light themes and text/document/image/video attachments in Rust UI.
 - Dark and light SVG logos in `assets/`.
 
 - Corrected terminal branding: the startup name is DefCode.
@@ -163,13 +163,13 @@ Existing generated projects are not overwritten. The model chooses project struc
 
 ### Safety boundary
 
-DefCode 0.1.5 creates and reads files inside the selected workspace. It does not execute generated programs or arbitrary shell commands. The command guard blocks destructive operations such as sudo, rm, del, disk formatting, shutdown/reboot commands, shell expansion, pipes, redirection and command chaining. A recognized build/test command is only classified as a candidate; this release does not launch it automatically.
+DefCode 0.1.7 creates and reads files inside the selected workspace. It does not execute generated programs or arbitrary shell commands. The command guard blocks destructive operations such as sudo, rm, del, disk formatting, shutdown/reboot commands, shell expansion, pipes, redirection and command chaining. A recognized build/test command is only classified as a candidate; this release does not launch it automatically.
 
 Use :cmdcheck to see how a proposed command is classified. Do not put credentials, private keys or production secrets in a project folder that you ask an AI provider to scan.
 
 ## Rust terminal UI
 
-The Rust frontend provides a native Rust terminal prompt and safe argument-vector delegation to the DefCode Python engine. The Python engine still performs AI requests, file generation and provider handling; the Rust binary is the terminal UI/launcher, not a fully independent rewrite of the AI backend.
+The Rust frontend provides a native Rust terminal prompt, a left history column, a right chat/welcome panel, dark/light color themes and safe argument-vector delegation to the DefCode Python engine. Its startup banner uses a compact ASCII face inspired by the supplied logo. The Python engine still performs AI requests, file generation and provider handling; the Rust binary is the terminal UI/launcher, not a fully independent rewrite of the AI backend.
 
 ### Linux
 
@@ -180,7 +180,7 @@ chmod +x installrust.sh
 ./installrust.sh
 ~~~
 
-Alternatively run `sh installrust.sh`. The script clones or updates the source under `~/.cache/defcode-source`, installs the Python engine, then builds the Rust frontend.
+Alternatively run `sh installrust.sh`. The script clones or updates the source under `~/.cache/defcode-source`, installs the Python engine, then builds the Rust frontend. From a fresh Fedora/Linux terminal the full sequence is `git clone https://github.com/larpewryipewr/defcode.git && cd defcode && chmod +x installrust.sh install.sh rust.sh && ./installrust.sh`.
 
 Requires Rust/Cargo and Git. The script builds the Rust frontend, installs it under the user data directory and creates the defcode-rs launcher in ~/.local/bin.
 
@@ -192,7 +192,7 @@ Requires Rust/Cargo and Git. The script builds the Rust frontend, installs it un
 
 Requires Rust/Cargo and Git. It builds defcode-rs.exe and installs it under the user Programs directory. The Python engine must also be installed.
 
-Rust UI commands include :attach PATH, :clear-attachments, :theme dark|light, :model, :mode, :settings, :pluginmenu, :sdk, :workspace, :agent, :update, :chat and :quit. Text documents, images and videos are passed to the existing Python attachment pipeline. Images are sent to providers supporting image input; videos use FFmpeg to extract frames. Quote paths containing spaces.
+Rust UI commands include `:attach PATH`, `:clear-attachments`, `:theme dark|light`, `:model`, `:mode`, `:settings`, `:pluginmenu`, `:sdk`, `:workspace`, `:agent`, `:update`, `:chat` and `:quit`. Attach one or more files before sending the next message: `:attach ./notes.md`, `:attach \"./My Folder/photo.png\"`, or `:attach ./clip.mp4`. Text/source files and supported office documents are extracted as text; images (PNG, JPG, WEBP, GIF) are sent to vision-capable providers; videos (MP4, MOV, MKV, WEBM, AVI and related formats) use FFmpeg to extract up to four frames. Install FFmpeg separately for video. Use `:clear-attachments` to remove queued files. Quote paths containing spaces.
 
 ### Build artifacts
 
