@@ -105,6 +105,7 @@ jobs:
           depend = python
           EOF
           tar --zstd -C archroot -cf release/defcode-full-0.9.0-1-x86_64.pkg.tar.zst .PKGINFO usr
+        working-directory: rust
       - name: Collect binary
         shell: bash
         run: |
