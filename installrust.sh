@@ -18,4 +18,12 @@ fi
 cd "$WORK_DIR"
 sh ./install.sh
 sh ./rust.sh
-echo "DefCode Rust UI installed. Run: ~/.local/bin/defcode-rs"
+LANG_TAG="${LC_ALL:-${LC_MESSAGES:-${LANG:-en}}}"
+case "$LANG_TAG" in
+  ru*) echo "Интерфейс DefCode Rust установлен. Запуск: ~/.local/bin/defcode-rs" ;;
+  nl*) echo "DefCode Rust-interface geïnstalleerd. Start: ~/.local/bin/defcode-rs" ;;
+  de*) echo "DefCode Rust-Oberfläche installiert. Start: ~/.local/bin/defcode-rs" ;;
+  es*) echo "Interfaz Rust de DefCode instalada. Inicio: ~/.local/bin/defcode-rs" ;;
+  fr*) echo "Interface Rust de DefCode installée. Lancement : ~/.local/bin/defcode-rs" ;;
+  *) echo "DefCode Rust UI installed. Run: ~/.local/bin/defcode-rs" ;;
+esac
