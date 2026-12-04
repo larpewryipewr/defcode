@@ -77,10 +77,12 @@ def _request(config: dict[str, Any], messages: list[dict[str, str]], bundle: Att
     else:
         answer, usage = result, {}
     input_chars = len(system) + sum(len(str(item.get("content", ""))) for item in messages)
-    input_tokens = usage.get("input_tokens") or max(1, input_chars // 4)
-    output_tokens = usage.get("output_tokens") or max(1, len(answer) // 4)
-    input_mark = "" if usage.get("input_tokens") is not None else "~"
-    output_mark = "" if usage.get("output_tokens") is not None else "~"
+    exact_input = usage.get("input_tokens")
+    exact_output = usage.get("output_tokens")
+    input_tokens = exact_input if exact_input is not None else max(1, input_chars // 4)
+    output_tokens = exact_output if exact_output is not None else max(1, len(answer) // 4)
+    input_mark = "" if exact_input is not None else "~"
+    output_mark = "" if exact_output is not None else "~"
     print(f"\033[90m[Request stats] {elapsed:.2f}s · input {input_mark}{input_tokens} tokens · output {output_mark}{output_tokens} tokens · total {input_tokens + output_tokens}\033[0m")
     return answer
 
