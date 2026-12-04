@@ -64,11 +64,11 @@ fn parse_words(s: &str) -> Vec<String> {
     if escape {cur.push('\\')} if !cur.is_empty(){out.push(cur)} out
 }
 fn logo() {
-    println!("  [..]     _      __ ____          ");
-    println!("  /  \\    | |    / _|  _ \\ ___ ___ ");
-    println!("  \\__/    | |   | |_| | | / __/ _ \\");
-    println!("   ||     | |___|  _| |_| | (_|  __/");
-    println!("  /__\\    |_____|_| |____/ \\___\\___|");
+    println!("       █████████");
+    println!("       ██ ▌  ▌ ██");
+    println!("       ██      ██");
+    println!("       █████████");
+    println!("          DefCode");
 }
 fn render(theme: Theme, history: &[String], attached: &[String]) {
     let (fg,muted,accent,reset)=match theme {Theme::Dark=>("\x1b[97m","\x1b[90m","\x1b[96m","\x1b[0m"),Theme::Light=>("\x1b[30m","\x1b[90m","\x1b[34m","\x1b[0m")};
@@ -77,7 +77,7 @@ fn render(theme: Theme, history: &[String], attached: &[String]) {
     println!("{fg}│ {accent}DefCode{fg}  ·  Rust Terminal 0.1.7                                  [ {} ] │{reset}",if theme==Theme::Dark{"DARK"}else{"LIGHT"});
     println!("{fg}├──────────────────────┬───────────────────────────────────────────────────────┤{reset}");
     println!("{fg}│ {accent}{}{fg}             │ {accent}{} - GitHub: github.com/larpewryipewr/defcode{fg}       │{reset}",tr("history"),tr("welcome"));
-    println!("{fg}│                      │ {muted}Telegram: defc0de_ · https://defcode.nekoweb.org/{fg}│{reset}");
+    println!("{fg}│                      │ {muted}Telegram: defc0de_0 · https://defcode.nekoweb.org/{fg}│{reset}");
     if history.is_empty() {println!("{fg}│  {muted}{}             │{fg}                                                       │{reset}",tr("empty"));}
     for item in history.iter().rev().take(7).rev() {
         let short=if item.chars().count()>68 {format!("{}…",item.chars().take(67).collect::<String>())} else {item.clone()};
@@ -92,7 +92,7 @@ fn run_repl()->i32 {
     let mut theme=if env::var("DEFCODE_THEME").map(|v|v.eq_ignore_ascii_case("light")).unwrap_or(false){Theme::Light}else{Theme::Dark};
     let mut history:Vec<String>=Vec::new(); let mut attachments:Vec<String>=Vec::new();
     logo();
-    println!("{} · GitHub: github.com/larpewryipewr/defcode · Telegram: defc0de_ · https://defcode.nekoweb.org/",tr("welcome"));
+    println!("{} · GitHub: github.com/larpewryipewr/defcode · Telegram: defc0de_0 · https://defcode.nekoweb.org/",tr("welcome"));
     println!("Attach text, images and videos with :attach PATH. Video frames require FFmpeg.");
     println!("{}",tr("help"));
     loop {
