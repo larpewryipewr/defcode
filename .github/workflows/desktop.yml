@@ -22,7 +22,7 @@ jobs:
             artifact: defcode-gui-windows
           - os: macos-latest
             artifact: defcode-gui-macos
-    runs-on: \${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Install Linux GUI dependencies
@@ -45,7 +45,7 @@ jobs:
           pkgbuild --root pkgroot --identifier com.larpewryipewr.defcode --version 0.1.9 --install-location / DefCode-GUI-0.1.9.pkg
       - uses: actions/upload-artifact@v4
         with:
-          name: \${{ matrix.artifact }}
+          name: ${{ matrix.artifact }}
           path: |
             desktop/target/release/defcode-desktop*
             desktop/target/release/defcode-pet*
