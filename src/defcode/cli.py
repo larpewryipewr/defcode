@@ -44,7 +44,7 @@ def _banner() -> None:
 ████████████████████████
 ████████████████████████"""
     print()
-    print("\\x1b[1;36m" + art + "\\x1b[0m")
+    print("\x1b[1;36m" + art + "\x1b[0m")
     print(f"  DefCode · Terminal AI coding assistant · v{__version__}")
     print("  Type :help for commands · :settings for setup · :quit to exit")
 
