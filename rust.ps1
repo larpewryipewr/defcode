@@ -62,7 +62,7 @@ try {
         $env:DEFCODE_ENGINE = $Engine
     }
     $env:Path = "$BinDir;$env:Path"
-    Write-Host "[DefCode] Rust terminal UI 0.1.7 installed." -ForegroundColor Green
+    Write-Host "[DefCode] Rust terminal UI 0.1.8 installed." -ForegroundColor Green
     Write-Host "Run: defcode-rs"
     Write-Host "The Python DefCode engine is required for AI requests."
 } finally {
