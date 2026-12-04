@@ -3,7 +3,7 @@ use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
-const VERSION: &str = "0.1.6";
+const VERSION: &str = "0.1.7";
 
 #[derive(Clone, Copy, PartialEq)]
 enum Lang { En, Ru, Nl, De, Es, Fr }
@@ -74,7 +74,7 @@ fn render(theme: Theme, history: &[String], attached: &[String]) {
     let (fg,muted,accent,reset)=match theme {Theme::Dark=>("\x1b[97m","\x1b[90m","\x1b[96m","\x1b[0m"),Theme::Light=>("\x1b[30m","\x1b[90m","\x1b[34m","\x1b[0m")};
     print!("\x1b[2J\x1b[H");
     println!("{fg}┌──────────────────────────────────────────────────────────────────────────────┐{reset}");
-    println!("{fg}│ {accent}DefCode{fg}  ·  Rust Terminal 0.1.6                                  [ {} ] │{reset}",if theme==Theme::Dark{"DARK"}else{"LIGHT"});
+    println!("{fg}│ {accent}DefCode{fg}  ·  Rust Terminal 0.1.7                                  [ {} ] │{reset}",if theme==Theme::Dark{"DARK"}else{"LIGHT"});
     println!("{fg}├──────────────────────┬───────────────────────────────────────────────────────┤{reset}");
     println!("{fg}│ {accent}{}{fg}             │ {accent}{} - GitHub: github.com/larpewryipewr/defcode{fg}       │{reset}",tr("history"),tr("welcome"));
     println!("{fg}│                      │ {muted}Telegram: defc0de_ · https://defcode.nekoweb.org/{fg}│{reset}");
@@ -93,6 +93,7 @@ fn run_repl()->i32 {
     let mut history:Vec<String>=Vec::new(); let mut attachments:Vec<String>=Vec::new();
     logo();
     println!("{} · GitHub: github.com/larpewryipewr/defcode · Telegram: defc0de_ · https://defcode.nekoweb.org/",tr("welcome"));
+    println!("Attach text, images and videos with :attach PATH. Video frames require FFmpeg.");
     println!("{}",tr("help"));
     loop {
         render(theme,&history,&attachments);
