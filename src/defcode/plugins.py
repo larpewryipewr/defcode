@@ -41,6 +41,12 @@ class PluginContext:
 
 
 class PluginManager:
+    """Plugin store for portable DEF manifests and trusted Python extensions.
+
+    DEF is data-only JSON and can be shared with DefCode Full and DefCode Lite.
+    PY plugins are executable Python and are supported by DefCode Lite only.
+    """
+
     def __init__(self, base_dir: Path):
         self.base_dir = base_dir
         self.plugins_dir = base_dir / "plugins"
@@ -48,10 +54,27 @@ class PluginManager:
         self.enabled_file = base_dir / "enabled-plugins.json"
         self.context = PluginContext()
 
+    @staticmethod
+    def _plugin_id(value: str) -> str:
+        value = str(value).strip()
+        suffix = Path(value).suffix.lower()
+        name = Path(value).stem if suffix == ".def" else value
+        if not _valid_name(name):
+            raise ValueError("Некорректное имя плагина.")
+        return f"{name}.def" if suffix == ".def" else name
+
     def enabled(self) -> list[str]:
         try:
             data = json.loads(self.enabled_file.read_text(encoding="utf-8"))
-            return [name for name in data if isinstance(name, str) and _valid_name(name)]
+            if not isinstance(data, list):
+                return []
+            result = []
+            for item in data:
+                try:
+                    result.append(self._plugin_id(item))
+                except ValueError:
+                    continue
+            return result
         except (OSError, json.JSONDecodeError, TypeError):
             return []
 
@@ -72,10 +95,55 @@ class PluginManager:
             raise ValueError("Некорректный путь entrypoint в plugin.json.")
         return manifest
 
+    def _def_manifest(self, path: Path) -> dict[str, Any]:
+        try:
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ValueError(f"DEF-файл должен содержать корректный JSON: {path}") from exc
+        if not isinstance(manifest, dict) or manifest.get("format", "DEF").upper() != "DEF":
+            raise ValueError("Ожидается формат DEF (JSON с format: DEF).")
+        if manifest.get("api_version", 1) != 1:
+            raise ValueError("Несовместимая версия DEF Plugin API; ожидается api_version: 1.")
+        name = manifest.get("name", path.stem.lower().replace(" ", "-"))
+        if not isinstance(name, str) or not _valid_name(name):
+            raise ValueError("В DEF-файле некорректное поле name.")
+        prompt = manifest.get("system_prompt", manifest.get("prompt", ""))
+        if not isinstance(prompt, str) or len(prompt) > 8000:
+            raise ValueError("system_prompt должен быть строкой не длиннее 8000 символов.")
+        manifest["name"] = name
+        manifest["system_prompt"] = prompt
+        return manifest
+
     def install(self, source: str | Path) -> str:
         source_path = Path(source).expanduser().resolve()
+        if source_path.is_file():
+            suffix = source_path.suffix.lower()
+            if suffix == ".def":
+                manifest = self._def_manifest(source_path)
+                name = manifest["name"]
+                destination = self.plugins_dir / f"{name}.def"
+                if destination.exists():
+                    raise FileExistsError(f"Плагин {name} уже установлен.")
+                destination.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                return f"{name}.def"
+            if suffix == ".py":
+                name = source_path.stem.lower().replace(" ", "-")
+                if not _valid_name(name):
+                    raise ValueError("Имя .PY плагина должно соответствовать a-z, 0-9, _ или -.")
+                destination = self.plugins_dir / name
+                if destination.exists():
+                    raise FileExistsError(f"Плагин {name} уже установлен.")
+                destination.mkdir()
+                (destination / "plugin.py").write_text(source_path.read_text(encoding="utf-8"), encoding="utf-8")
+                generated = {
+                    "name": name, "version": "0.1.0", "description": "Imported from a standalone .PY plugin",
+                    "api_version": 1, "entrypoint": "plugin.py"
+                }
+                (destination / "plugin.json").write_text(json.dumps(generated, indent=2) + "\n", encoding="utf-8")
+                return name
+            raise ValueError("DefCode Lite принимает .DEF, .PY или папку с plugin.json. .RUST предназначен для DefCode Full.")
         if not source_path.is_dir():
-            raise ValueError("Укажи путь к локальной папке плагина.")
+            raise ValueError("Укажи существующий .DEF/.PY файл или папку плагина.")
         manifest = self._manifest(source_path)
         name = manifest["name"]
         destination = self.plugins_dir / name
@@ -86,41 +154,73 @@ class PluginManager:
         return name
 
     def set_enabled(self, name: str, enabled: bool) -> None:
-        if not _valid_name(name):
-            raise ValueError("Некорректное имя плагина.")
-        self._manifest(self.plugins_dir / name)
+        plugin_id = self._plugin_id(name)
+        if plugin_id.endswith(".def"):
+            path = self.plugins_dir / plugin_id
+            self._def_manifest(path)
+        else:
+            self._manifest(self.plugins_dir / plugin_id)
         current = set(self.enabled())
         if enabled:
-            current.add(name)
+            current.add(plugin_id)
         else:
-            current.discard(name)
+            current.discard(plugin_id)
         self.enabled_file.write_text(json.dumps(sorted(current), indent=2) + "\n", encoding="utf-8")
+
+    def uninstall(self, name: str) -> None:
+        plugin_id = self._plugin_id(name)
+        path = self.plugins_dir / plugin_id
+        if plugin_id.endswith(".def"):
+            self._def_manifest(path)
+            path.unlink()
+        else:
+            self._manifest(path)
+            import shutil
+            shutil.rmtree(path)
+        current = [item for item in self.enabled() if item != plugin_id]
+        self.enabled_file.write_text(json.dumps(current, indent=2) + "\n", encoding="utf-8")
 
     def list_plugins(self) -> list[dict[str, Any]]:
         enabled = set(self.enabled())
         result = []
-        for directory in sorted(self.plugins_dir.iterdir()):
-            if not directory.is_dir():
-                continue
+        for path in sorted(self.plugins_dir.iterdir()):
             try:
-                manifest = self._manifest(directory)
-                result.append({"name": manifest["name"], "version": manifest.get("version", "unknown"),
-                               "description": manifest.get("description", ""), "enabled": manifest["name"] in enabled})
+                if path.is_file() and path.suffix.lower() == ".def":
+                    manifest = self._def_manifest(path)
+                    plugin_id = f"{manifest['name']}.def"
+                    result.append({
+                        "name": manifest["name"], "version": manifest.get("version", "1.0"),
+                        "description": manifest.get("description", "Portable DEF plugin"),
+                        "enabled": plugin_id in enabled, "type": "DEF", "id": plugin_id,
+                    })
+                elif path.is_dir():
+                    manifest = self._manifest(path)
+                    result.append({
+                        "name": manifest["name"], "version": manifest.get("version", "unknown"),
+                        "description": manifest.get("description", ""),
+                        "enabled": manifest["name"] in enabled, "type": "PY", "id": manifest["name"],
+                    })
             except ValueError:
                 continue
         return result
 
     def load_enabled(self) -> PluginContext:
         self.context = PluginContext()
-        for name in self.enabled():
-            directory = self.plugins_dir / name
+        for plugin_id in self.enabled():
             try:
+                if plugin_id.endswith(".def"):
+                    manifest = self._def_manifest(self.plugins_dir / plugin_id)
+                    text = manifest.get("system_prompt", "")
+                    if text:
+                        self.context.add_system_prompt(f"[DEF plugin: {manifest['name']}]\\n{text}")
+                    continue
+                directory = self.plugins_dir / plugin_id
                 manifest = self._manifest(directory)
                 entry = directory.joinpath(*PurePosixPath(manifest.get("entrypoint", "plugin.py")).parts).resolve()
                 entry.relative_to(directory.resolve())
                 if not entry.is_file():
                     raise ValueError("Файл entrypoint не найден.")
-                spec = importlib.util.spec_from_file_location(f"defcode_plugin_{name}", entry)
+                spec = importlib.util.spec_from_file_location(f"defcode_plugin_{plugin_id}", entry)
                 if spec is None or spec.loader is None:
                     raise ValueError("Не удалось загрузить entrypoint.")
                 module = importlib.util.module_from_spec(spec)
@@ -130,5 +230,5 @@ class PluginManager:
                     raise ValueError("В plugin.py должна быть функция register(api).")
                 register(self.context)
             except Exception as exc:
-                print(f"Плагин {name} не загружен: {exc}")
+                print(f"Плагин {plugin_id} не загружен: {exc}")
         return self.context
