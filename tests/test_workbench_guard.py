@@ -13,7 +13,7 @@ from defcode.workbench import WorkspaceError, format_workspace_context, resolve_
 
 class Release015Tests(unittest.TestCase):
     def test_version_is_015(self):
-        self.assertEqual(__version__, "0.1.5")
+        self.assertEqual(__version__, "0.1.7")
 
     def test_provider_presets(self):
         for name in ("ollama", "openai", "anthropic", "glm", "openrouter", "kimi", "openai-compatible", "custom-openai"):
