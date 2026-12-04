@@ -3,9 +3,9 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "defcode-terminal"
-version = "0.1.8"
-description = "DefCode cross-platform AI coding assistant and project builder"
+name = "defcode-lite"
+version = "0.1.9"
+description = "DefCode Lite — Python AI assistant and project builder"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Proprietary - see repository terms" }
