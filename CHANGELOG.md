@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.8
+
+- Add a native Rust desktop GUI for Linux and Windows, separate from the terminal clients.
+- Add Aurora-inspired ambient background, left history rail, bottom navigation and AI prompt composer.
+- Add dark/light themes, automatic system-language detection and six UI languages.
+- Add native multi-file picker and forward selected text, document, image and video attachments to the DefCode engine.
+- Add shared provider/model settings and session-only API-key entry; API key values are never written to config files.
+- Add a separate GitHub Actions workflow to build Linux and Windows desktop binaries.
+- Replace the Python and Rust terminal startup marks with the requested block ASCII art.
+
 ## 0.1.7
 
 - Add GitHub-cloning Rust installer instructions and align the Rust install scripts.
