@@ -3,6 +3,12 @@
 param()
 
 $ErrorActionPreference = "Stop"
+
+# Detect Windows UI language and pass it to the Rust frontend.
+$UiCulture = [Globalization.CultureInfo]::CurrentUICulture.Name
+$UiLang = if ($UiCulture -match "^ru") { "ru" } elseif ($UiCulture -match "^nl") { "nl" } elseif ($UiCulture -match "^de") { "de" } elseif ($UiCulture -match "^es") { "es" } elseif ($UiCulture -match "^fr") { "fr" } else { "en" }
+$env:DEFCODE_LANG = $UiLang
+[Environment]::SetEnvironmentVariable("DEFCODE_LANG", $UiLang, "User")
 $RepoUrl = "https://github.com/larpewryipewr/defcode.git"
 $InstallHome = if ($env:DEFCODE_HOME) { $env:DEFCODE_HOME } else { Join-Path $env:LOCALAPPDATA "DefCode" }
 $BinDir = Join-Path $env:LOCALAPPDATA "Programs\DefCode"
