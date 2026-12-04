@@ -17,12 +17,7 @@ if not exist "%INSTALLER%" (
 
 powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%INSTALLER%" %*
 set "EXIT_CODE=%ERRORLEVEL%"
-if not "%EXIT_CODE%"=="0" (
-    echo.
-    echo DefCode installation failed. See the error message above.
-    exit /b %EXIT_CODE%
-)
-echo.
-echo DefCode 0.1.6 Python engine installed.
-echo Optional Rust UI: run installrust.ps1 in PowerShell after installing Git and Rust/Cargo.
+if not "%EXIT_CODE%"=="0" exit /b %EXIT_CODE%
+
+rem install.ps1 detects the Windows system language and prints localized instructions.
 exit /b 0
