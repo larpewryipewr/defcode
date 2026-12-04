@@ -1,4 +1,4 @@
-# Security
+# Security(important!)
 
 - Do not commit provider API keys, passwords, private files or local configuration.
 - Set OPENAI_API_KEY or ANTHROPIC_API_KEY through the operating system environment.
