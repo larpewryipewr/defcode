@@ -11,5 +11,5 @@ path = "src/main.rs"
 
 [dependencies]
 eframe = { version = "0.31.1", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
-rfd = { version = "0.15.3", default-features = false, features = ["xdg-portal"] }
+rfd = "0.15.3"
 serde_json = "1.0"
