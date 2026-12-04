@@ -1,4 +1,4 @@
-# DefCode 0.1.5
+# DefCode 0.1.6
 
 <p align="center">
   <img src="assets/defcode-logo.webp" alt="DefCode logo" width="180">
@@ -6,7 +6,12 @@
 
 DefCode is a cross-platform AI coding assistant with a terminal interface, workspace scanner, SDK discovery and automatic project-file generation.
 
-## What's new in 0.1.5
+## What's new in 0.1.6
+
+- GitHub-cloning Rust installer (`installrust.sh`).
+- System-locale translations for English, Russian, Dutch, German, Spanish and French.
+- Split history/chat terminal layout, dark/light themes and file/photo/video attachments in Rust UI.
+- Dark and light SVG logos in `assets/`.
 
 - Corrected terminal branding: the startup name is DefCode.
 - Improved provider and workspace settings.
@@ -169,8 +174,13 @@ The Rust frontend provides a native Rust terminal prompt and safe argument-vecto
 ### Linux
 
 ~~~sh
-./rust.sh
+git clone https://github.com/larpewryipewr/defcode.git
+cd defcode
+chmod +x installrust.sh
+./installrust.sh
 ~~~
+
+Alternatively run `sh installrust.sh`. The script clones or updates the source under `~/.cache/defcode-source`, installs the Python engine, then builds the Rust frontend.
 
 Requires Rust/Cargo and Git. The script builds the Rust frontend, installs it under the user data directory and creates the defcode-rs launcher in ~/.local/bin.
 
@@ -182,7 +192,7 @@ Requires Rust/Cargo and Git. The script builds the Rust frontend, installs it un
 
 Requires Rust/Cargo and Git. It builds defcode-rs.exe and installs it under the user Programs directory. The Python engine must also be installed.
 
-Rust UI commands include :model, :mode, :settings, :pluginmenu, :sdk, :workspace, :agent, :update, :chat and :quit.
+Rust UI commands include :attach PATH, :clear-attachments, :theme dark|light, :model, :mode, :settings, :pluginmenu, :sdk, :workspace, :agent, :update, :chat and :quit. Text documents, images and videos are passed to the existing Python attachment pipeline. Images are sent to providers supporting image input; videos use FFmpeg to extract frames. Quote paths containing spaces.
 
 ### Build artifacts
 
