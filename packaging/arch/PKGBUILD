@@ -1,0 +1,21 @@
+pkgname=defcode-full
+pkgver=0.9.0
+pkgrel=1
+pkgdesc="DefCode Full native Rust terminal client"
+arch=('x86_64' 'aarch64')
+url="https://github.com/larpewryipewr/defcode"
+license=('custom')
+depends=('glibc' 'gcc-libs' 'python')
+makedepends=('rust' 'git')
+source=("defcode::git+https://github.com/larpewryipewr/defcode.git#tag=v0.9.0-rust")
+sha256sums=('SKIP')
+
+build() {
+  cd "$srcdir/defcode/rust"
+  cargo build --release
+}
+package() {
+  cd "$srcdir/defcode"
+  install -Dm755 rust/target/release/defcode-rs "$pkgdir/usr/bin/defcode-rs"
+  install -Dm644 rust/README.md "$pkgdir/usr/share/doc/defcode-full/README.md"
+}
