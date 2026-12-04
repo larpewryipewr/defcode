@@ -16,6 +16,25 @@ class ProviderError(RuntimeError):
     """A provider request failed or was not configured."""
 
 
+def _finish(answer: str, data: dict[str, Any], return_metadata: bool, protocol: str) -> str | tuple[str, dict[str, int | None]]:
+    usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+    if protocol == "ollama":
+        input_tokens = data.get("prompt_eval_count")
+        output_tokens = data.get("eval_count")
+    elif protocol == "anthropic":
+        input_tokens = usage.get("input_tokens")
+        output_tokens = usage.get("output_tokens")
+    else:
+        input_tokens = usage.get("prompt_tokens")
+        output_tokens = usage.get("completion_tokens")
+    if not return_metadata:
+        return answer
+    return answer, {
+        "input_tokens": int(input_tokens) if isinstance(input_tokens, (int, float)) else None,
+        "output_tokens": int(output_tokens) if isinstance(output_tokens, (int, float)) else None,
+    }
+
+
 def _post_json(url: str, payload: dict[str, Any], headers: dict[str, str], timeout: int) -> dict[str, Any]:
     request = Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
     try:
@@ -107,7 +126,7 @@ def _api_key(config: dict[str, Any]) -> str:
     return value
 
 
-def complete(config: dict[str, Any], messages: list[dict[str, str]], system_prompt: str, images: list[Any] | None = None) -> str:
+def complete(config: dict[str, Any], messages: list[dict[str, str]], system_prompt: str, images: list[Any] | None = None, *, return_metadata: bool = False) -> str | tuple[str, dict[str, int | None]]:
     provider = str(config.get("provider", "ollama"))
     protocol = str(config.get("protocol", "ollama"))
     model = str(config.get("model", "")).strip()
@@ -137,7 +156,7 @@ def complete(config: dict[str, Any], messages: list[dict[str, str]], system_prom
         answer = data.get("message", {}).get("content")
         if answer is None:
             raise ProviderError(f"Unexpected Ollama response: {data}")
-        return str(answer)
+        return _finish(str(answer), data, return_metadata, "ollama")
 
     key = _api_key(config)
     if protocol == "anthropic":
