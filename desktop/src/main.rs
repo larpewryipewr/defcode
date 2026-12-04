@@ -320,16 +320,15 @@ impl DefCodeApp {
                     if ui.small_button(if active { "Disable" } else { "Enable" }).clicked() {
                         let action = if active { "disable" } else { "enable" };
                         let result = if action == "enable" && is_py {
-                            let mut child = Command::new(engine_path())
+                            match Command::new(engine_path())
                                 .args(["plugins", action, &plugin_id])
                                 .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())
-                                .spawn();
-                            match child.as_mut() {
-                                Ok(process) => {
-                                    if let Some(mut input) = process.stdin.take() { let _ = input.write_all(b"YES\n"); }
-                                    child.unwrap().wait_with_output()
+                                .spawn() {
+                                Ok(mut child) => {
+                                    if let Some(mut input) = child.stdin.take() { let _ = input.write_all(b"YES\n"); }
+                                    child.wait_with_output()
                                 }
-                                Err(error) => Err(std::io::Error::new(std::io::ErrorKind::Other, error.to_string())),
+                                Err(error) => Err(error),
                             }
                         } else {
                             Command::new(engine_path()).args(["plugins", action, &plugin_id]).output()
