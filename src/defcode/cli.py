@@ -257,7 +257,7 @@ def _plugins_menu(manager: PluginManager) -> None:
         if choice in {"0", "q", "back", "exit"}:
             return
         if choice == "1":
-            path = input("Path to plugin folder: ").strip().strip('"')
+            path = input("Path to .DEF / .PY file or plugin folder: ").strip().strip('"')
             if path:
                 try:
                     print(f"Installed: {manager.install(path)}")
@@ -268,10 +268,12 @@ def _plugins_menu(manager: PluginManager) -> None:
             if not name:
                 continue
             if choice == "2":
-                print("Plugins run Python code with your user permissions; they are not sandboxed.")
-                if input("Enable only if you reviewed the source. Type YES: ").strip() != "YES":
-                    print("Cancelled.")
-                    continue
+                item = next((p for p in installed if p["name"] == name or p.get("id") == name), None)
+                if item and item.get("type") == "PY":
+                    print("Python plugins run code with your user permissions; they are not sandboxed.")
+                    if input("Enable only if you reviewed the source. Type YES: ").strip() != "YES":
+                        print("Cancelled.")
+                        continue
             try:
                 manager.set_enabled(name, choice == "2")
                 print(f"{name}: {'enabled' if choice == '2' else 'disabled'}")
@@ -457,10 +459,12 @@ def _plugins_command(manager: PluginManager, args: list[str]) -> None:
     if action in {"enable", "disable"} and len(args) >= 2:
         name = args[1]
         if action == "enable":
-            print("Plugins run Python code with your user permissions; they are not sandboxed.")
-            if input("Enable only if you reviewed its source. Type YES: ").strip() != "YES":
-                print("Cancelled.")
-                return
+            plugin = next((p for p in manager.list_plugins() if p["name"] == name or p.get("id") == name), None)
+            if plugin and plugin.get("type") == "PY":
+                print("Python plugins run code with your user permissions; they are not sandboxed.")
+                if input("Enable only if you reviewed its source. Type YES: ").strip() != "YES":
+                    print("Cancelled.")
+                    return
         try:
             manager.set_enabled(name, action == "enable")
             print(f"{name}: {'enabled' if action == 'enable' else 'disabled'}")
