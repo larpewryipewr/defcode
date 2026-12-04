@@ -94,8 +94,8 @@ fn plugin_list() {
             any = true;
             println!("  {} [{}] · {}", path.file_name().unwrap_or_default().to_string_lossy(),
                 if plugin_enabled_marker(&path).exists() { "enabled" } else { "disabled" },
-                if path.extension().map(|s| s.eq_ignore_ascii_case("def")).unwrap_or(false) { "portable DEF" } else { "Rust source plugin" });
-        } else if path.is_file() && (path.extension().map(|s| s.eq_ignore_ascii_case("exe")).unwrap_or(false) || !path.extension().is_some()) {
+                if path.extension().and_then(|s| s.to_str()).map(|s| s.eq_ignore_ascii_case("def")).unwrap_or(false) { "portable DEF" } else { "Rust source plugin" });
+        } else if path.is_file() && (path.extension().and_then(|s| s.to_str()).map(|s| s.eq_ignore_ascii_case("exe")).unwrap_or(false) || !path.extension().is_some()) {
             any = true;
             println!("  {} [compiled]", path.file_name().unwrap_or_default().to_string_lossy());
         }
@@ -187,7 +187,7 @@ fn add_def_context(prompt: &str) -> String {
     let Ok(items) = fs::read_dir(dir) else { return prompt.to_string() };
     for item in items.flatten() {
         let path = item.path();
-        if !path.extension().map(|s| s.eq_ignore_ascii_case("def")).unwrap_or(false) || !plugin_enabled_marker(&path).exists() { continue; }
+        if !path.extension().and_then(|s| s.to_str()).map(|s| s.eq_ignore_ascii_case("def")).unwrap_or(false) || !plugin_enabled_marker(&path).exists() { continue; }
         if let Ok(raw) = fs::read_to_string(&path) {
             if let Ok(data) = serde_json::from_str::<serde_json::Value>(&raw) {
                 if let Some(text) = data.get("system_prompt").or_else(|| data.get("prompt")).and_then(|v| v.as_str()) {
@@ -279,5 +279,5 @@ fn main(){
     let args:Vec<String>=env::args().skip(1).collect();
     if args.iter().any(|a|a=="--version"||a=="-V"){println!("DefCode Full {VERSION}");return}
     if args.iter().any(|a|a=="--help"||a=="-h"){println!("DefCode Rust UI\nUsage: defcode-rs [--version|--help]\nCommands inside: :attach PATH, :theme dark|light, :model ID, :mode MODE, :quit");return}
-    let code=if args.is_empty(){run_repl()}else{call_engine(&args)}; if code!=0{std::process::exit(code)}
+    let code=if args.is_empty(){run_repl()}else if args[0]=="plugins" { rust_plugin_command(&args[1..]); 0 } else if args[0]=="pluginmenu" { rust_plugin_command(&[]); 0 } else {call_engine(&args)}; if code!=0{std::process::exit(code)}
 }
