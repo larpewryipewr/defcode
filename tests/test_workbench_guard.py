@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -40,6 +41,12 @@ class Release015Tests(unittest.TestCase):
     def test_workspace_rejects_filesystem_root(self):
         with self.assertRaises(WorkspaceError):
             resolve_workspace(Path("/"), create=False)
+    @unittest.skipUnless(os.name == "nt", "Windows-only path guard")
+    def test_workspace_rejects_windows_system_directories(self):
+        windows_dir = Path(os.environ.get("WINDIR", "C:/Windows"))
+        with self.assertRaises(WorkspaceError):
+            resolve_workspace(windows_dir, create=False)
+
 
     def test_workspace_scan_skips_secret_and_dependency_files(self):
         with tempfile.TemporaryDirectory() as temp:

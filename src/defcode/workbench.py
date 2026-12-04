@@ -59,11 +59,23 @@ def resolve_workspace(value: str | Path, create: bool = True) -> Path:
         raise WorkspaceError(f"Cannot resolve workspace path: {exc}") from exc
     if resolved == Path(resolved.anchor):
         raise WorkspaceError("The filesystem root cannot be used as a DefCode workspace.")
-    forbidden = {Path("/etc"), Path("/bin"), Path("/sbin"), Path("/usr"), Path("/proc"), Path("/sys"), Path("/dev"), Path("/boot")}
-    if os.name != "nt":
-        for item in forbidden:
-            if resolved == item or item in resolved.parents:
-                raise WorkspaceError("System directories cannot be selected as a workspace.")
+    if os.name == "nt":
+        windows_root = Path(os.environ.get("WINDIR", "C:/Windows"))
+        program_files = Path(os.environ.get("ProgramFiles", "C:/Program Files"))
+        program_files_x86 = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)"))
+        forbidden = [windows_root, program_files, program_files_x86, Path("C:/ProgramData"), Path("C:/System Volume Information")]
+    else:
+        forbidden = [
+            Path("/etc"), Path("/bin"), Path("/sbin"), Path("/usr"), Path("/proc"),
+            Path("/sys"), Path("/dev"), Path("/boot"), Path("/System"),
+        ]
+    for item in forbidden:
+        try:
+            system_path = item.resolve()
+        except OSError:
+            system_path = item
+        if resolved == system_path or system_path in resolved.parents:
+            raise WorkspaceError("System directories cannot be selected as a workspace.")
     try:
         if create:
             resolved.mkdir(parents=True, exist_ok=True)

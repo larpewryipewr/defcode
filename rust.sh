@@ -3,9 +3,9 @@
 set -eu
 
 REPO="https://github.com/larpewryipewr/defcode.git"
-INSTALL_HOME="\${DEFCODE_HOME:-$HOME/.local/share/defcode}"
-BIN_DIR="\${DEFCODE_BIN_DIR:-$HOME/.local/bin}"
-TEMP_DIR="$(mktemp -d "\${TMPDIR:-/tmp}/defcode-rust.XXXXXX")"
+INSTALL_HOME="${DEFCODE_HOME:-$HOME/.local/share/defcode}"
+BIN_DIR="${DEFCODE_BIN_DIR:-$HOME/.local/bin}"
+TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/defcode-rust.XXXXXX")"
 cleanup() { rm -rf "$TEMP_DIR"; }
 trap cleanup EXIT HUP INT TERM
 
@@ -34,7 +34,16 @@ mkdir -p "$BIN_DIR" "$INSTALL_HOME/rust"
 cargo build --manifest-path "$SOURCE_DIR/rust/Cargo.toml" --release
 
 install -m 755 "$SOURCE_DIR/rust/target/release/defcode-rs" "$INSTALL_HOME/rust/defcode-rs"
-ENGINE="$INSTALL_HOME/venv/bin/defcode"
+if [ -n "${DEFCODE_ENGINE:-}" ]; then
+    ENGINE="$DEFCODE_ENGINE"
+elif [ -x "$INSTALL_HOME/venv/bin/defcode" ]; then
+    ENGINE="$INSTALL_HOME/venv/bin/defcode"
+elif command -v defcode >/dev/null 2>&1; then
+    ENGINE="$(command -v defcode)"
+else
+    printf '%s\n' "DefCode Python engine was not found. Run install.sh first."
+    exit 1
+fi
 cat > "$BIN_DIR/defcode-rs" <<EOF
 #!/bin/sh
 DEFCODE_ENGINE="\${DEFCODE_ENGINE:-$ENGINE}"
