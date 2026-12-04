@@ -1,10 +1,14 @@
-name: Desktop builds
+name: DefCode GUI builds
 
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   desktop:
@@ -13,27 +17,45 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            artifact: defcode-desktop-linux
-            binary: desktop/target/release/defcode-desktop
+            artifact: defcode-gui-linux
           - os: windows-latest
-            artifact: defcode-desktop-windows
-            binary: desktop/target/release/defcode-desktop.exe
-    runs-on: ${{ matrix.os }}
+            artifact: defcode-gui-windows
+          - os: macos-latest
+            artifact: defcode-gui-macos
+    runs-on: \${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Install Linux GUI build dependencies
+      - name: Install Linux GUI dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libgl1-mesa-dev
       - uses: dtolnay/rust-toolchain@stable
       - name: Check desktop source
-        run: cargo check --manifest-path desktop/Cargo.toml
-      - name: Build desktop application
-        run: cargo build --release --manifest-path desktop/Cargo.toml
+        run: cargo check --manifest-path desktop/Cargo.toml --all-targets
+      - name: Build desktop application and pet
+        run: cargo build --release --manifest-path desktop/Cargo.toml --bins
+      - name: Create macOS installer package
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          mkdir -p pkgroot/usr/local/bin
+          install -m 755 desktop/target/release/defcode-desktop pkgroot/usr/local/bin/defcode-desktop
+          install -m 755 desktop/target/release/defcode-pet pkgroot/usr/local/bin/defcode-pet
+          pkgbuild --root pkgroot --identifier com.larpewryipewr.defcode --version 0.1.9 --install-location / DefCode-GUI-0.1.9.pkg
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
-          path: ${{ matrix.binary }}
+          name: \${{ matrix.artifact }}
+          path: |
+            desktop/target/release/defcode-desktop*
+            desktop/target/release/defcode-pet*
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload macOS pkg
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: defcode-gui-macos-pkg
+          path: DefCode-GUI-0.1.9.pkg
           if-no-files-found: error
           retention-days: 30
