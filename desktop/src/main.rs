@@ -264,74 +264,103 @@ impl DefCodeApp {
     }
 
     fn draw_chat(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            ui.set_width(190.0);
-            egui::Frame::group(ui.style()).show(ui, |ui| {
-                ui.set_min_width(172.0);
-                ui.heading("DefCode");
-                ui.label("AI workspace");
-                ui.add_space(12.0);
-                if ui.button("＋  New chat").clicked() { self.messages.clear(); }
-                ui.separator();
-                ui.label(self.tr("history"));
-                let recent_user_messages: Vec<_> = self.messages.iter().filter(|m| m.role=="user").rev().take(8).collect();
-                for item in recent_user_messages.into_iter().rev() {
-                    let title = if item.text.chars().count()>23 { format!("{}…", item.text.chars().take(22).collect::<String>()) } else { item.text.clone() };
-                    ui.label(egui::RichText::new(title).size(12.0));
-                }
-                ui.add_space(12.0);
-                ui.label("GitHub: larpewryipewr/defcode");
-                ui.hyperlink_to("defcode.nekoweb.org", "https://defcode.nekoweb.org/");
-            });
-            ui.separator();
-            ui.vertical(|ui| {
-                ui.set_width(ui.available_width());
-                ui.heading(self.tr("welcome"));
-                ui.label(format!("{} · {} · v{}", self.settings.provider, self.settings.model, VERSION));
+        let available = ui.available_size();
+        ui.vertical_centered(|ui| {
+            ui.add_space((available.y * 0.12).clamp(28.0, 100.0));
+            if self.messages.is_empty() {
+                ui.label(egui::RichText::new("✦").size(34.0).color(egui::Color32::from_rgb(150, 135, 255)));
                 ui.add_space(8.0);
-                let height = (ui.available_height() - 150.0).max(150.0);
-                egui::ScrollArea::vertical().stick_to_bottom(true).max_height(height).show(ui, |ui| {
-                    if self.messages.is_empty() {
-                        ui.add_space(45.0);
-                        ui.vertical_centered(|ui| {
-                            ui.heading(self.tr("empty"));
-                            ui.label("Ask questions, build projects, or attach a file.");
-                        });
-                    }
-                    for item in &self.messages {
-                        let user = item.role=="user";
-                        let bubble = if self.light {
-                            if user { egui::Color32::from_rgb(225,235,255) } else { egui::Color32::from_rgb(246,246,250) }
-                        } else if user { egui::Color32::from_rgb(43,54,78) } else { egui::Color32::from_rgb(35,38,48) };
-                        egui::Frame::group(ui.style()).fill(bubble).show(ui, |ui| {
-                            ui.label(egui::RichText::new(if user {"You"} else {"DefCode"}).strong());
-                            ui.add(egui::Label::new(item.text.clone()).wrap());
-                        });
-                        ui.add_space(7.0);
-                    }
-                    if self.busy { ui.spinner(); ui.label(self.tr("working")); }
-                });
-                ui.separator();
-                ui.horizontal(|ui| {
-                    if ui.button("＋").on_hover_text(self.tr("attach")).clicked() { self.add_files(); }
-                    ui.label(format!("{}: {}", self.tr("add_files"), self.attachments.len()));
-                    if ui.button(self.tr("send")).clicked() { self.send_message(); }
-                });
-                if !self.attachments.is_empty() {
-                    egui::ScrollArea::horizontal().max_height(35.0).show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            let mut remove = None;
-                            for (i,path) in self.attachments.iter().enumerate() {
-                                ui.label(path.file_name().map(|name| name.to_string_lossy().to_string()).unwrap_or_else(|| path.display().to_string()));
-                                if ui.small_button("×").clicked() { remove=Some(i); }
-                            }
-                            if let Some(i)=remove { self.attachments.remove(i); }
-                        });
+                ui.heading(egui::RichText::new(self.tr("welcome")).size(30.0).strong());
+                ui.label(egui::RichText::new("What are we building today?").size(16.0).weak());
+                ui.add_space(24.0);
+            }
+        });
+
+        let history_height = (available.y * 0.43).max(120.0);
+        egui::ScrollArea::vertical()
+            .id_salt("conversation_scroll")
+            .stick_to_bottom(true)
+            .max_height(history_height)
+            .show(ui, |ui| {
+                for item in &self.messages {
+                    let is_user = item.role == "user";
+                    ui.horizontal(|ui| {
+                        if !is_user {
+                            ui.label(egui::RichText::new("✦").color(egui::Color32::from_rgb(155, 140, 255)).strong());
+                        }
+                        let fill = if self.light {
+                            if is_user { egui::Color32::from_rgb(235, 239, 250) } else { egui::Color32::from_rgba_unmultiplied(255,255,255,180) }
+                        } else if is_user {
+                            egui::Color32::from_rgb(42, 48, 68)
+                        } else {
+                            egui::Color32::from_rgba_unmultiplied(27, 30, 43, 210)
+                        };
+                        egui::Frame::group(ui.style())
+                            .fill(fill)
+                            .corner_radius(egui::CornerRadius::same(16))
+                            .inner_margin(egui::Margin::symmetric(16, 11))
+                            .show(ui, |ui| {
+                                ui.set_max_width(ui.available_width().min(760.0));
+                                ui.label(egui::RichText::new(if is_user { "You" } else { "DefCode" }).strong().size(12.0));
+                                ui.add_space(4.0);
+                                ui.add(egui::Label::new(item.text.clone()).wrap());
+                            });
+                    });
+                    ui.add_space(10.0);
+                }
+                if self.busy {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(egui::RichText::new(self.tr("working")).weak());
                     });
                 }
-                let message_hint = self.tr("message");
-                ui.add(egui::TextEdit::multiline(&mut self.input).desired_rows(3).desired_width(f32::INFINITY).hint_text(message_hint));
             });
+
+        ui.add_space(10.0);
+        let composer_fill = if self.light { egui::Color32::from_rgb(250, 250, 255) } else { egui::Color32::from_rgb(25, 28, 40) };
+        egui::Frame::group(ui.style())
+            .fill(composer_fill)
+            .stroke(egui::Stroke::new(1.0, if self.light { egui::Color32::from_rgb(220,222,235) } else { egui::Color32::from_rgb(66,70,91) }))
+            .corner_radius(egui::CornerRadius::same(20))
+            .inner_margin(egui::Margin::same(12))
+            .show(ui, |ui| {
+                let message_hint = self.tr("message");
+                ui.add(egui::TextEdit::multiline(&mut self.input)
+                    .desired_rows(3)
+                    .desired_width(f32::INFINITY)
+                    .hint_text(message_hint)
+                    .frame(false));
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if ui.button(egui::RichText::new("＋").size(19.0)).on_hover_text(self.tr("attach")).clicked() {
+                        self.add_files();
+                    }
+                    if !self.attachments.is_empty() {
+                        ui.label(egui::RichText::new(format!("{} file(s)", self.attachments.len())).weak().small());
+                    }
+                    ui.separator();
+                    ui.label(egui::RichText::new(&self.settings.model).weak().small());
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let send = ui.add_enabled(!self.busy && !self.input.trim().is_empty(), egui::Button::new(egui::RichText::new("↑").size(18.0)).corner_radius(egui::CornerRadius::same(12)));
+                        if send.clicked() { self.send_message(); }
+                        ui.label(egui::RichText::new(&self.settings.mode).weak().small());
+                    });
+                });
+                if !self.attachments.is_empty() {
+                    ui.add_space(6.0);
+                    ui.horizontal_wrapped(|ui| {
+                        let mut remove = None;
+                        for (i, path) in self.attachments.iter().enumerate() {
+                            let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.display().to_string());
+                            if ui.small_button(format!("📎 {} ×", name)).clicked() { remove = Some(i); }
+                        }
+                        if let Some(i) = remove { self.attachments.remove(i); }
+                    });
+                }
+            });
+        ui.add_space(5.0);
+        ui.vertical_centered(|ui| {
+            ui.label(egui::RichText::new("DefCode can make mistakes. Check important results.").weak().size(10.0));
         });
     }
 
@@ -369,26 +398,41 @@ impl eframe::App for DefCodeApp {
         ctx.set_visuals(if self.light { egui::Visuals::light() } else { egui::Visuals::dark() });
         ctx.request_repaint_after(Duration::from_millis(90));
 
-        egui::TopBottomPanel::top("header").show(ctx, |ui| {
+        egui::TopBottomPanel::top("header").frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(18, 12))).show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.heading(egui::RichText::new("◧ DefCode").strong().size(22.0));
-                ui.label(egui::RichText::new(self.tr("welcome")).weak());
+                ui.label(egui::RichText::new("✦").size(23.0).color(egui::Color32::from_rgb(155,140,255)));
+                ui.heading(egui::RichText::new("DefCode").strong().size(21.0));
+                ui.label(egui::RichText::new("AI workspace").weak().small());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button(if self.light {"☾"} else {"☀"}).on_hover_text(self.tr("theme")).clicked() { self.light=!self.light; }
                     egui::ComboBox::from_id_salt("language").selected_text(self.lang.to_uppercase()).show_ui(ui, |ui| {
                         for code in ["en","ru","nl","de","es","fr"] { ui.selectable_value(&mut self.lang, code.into(), code.to_uppercase()); }
                     });
+                    ui.label(egui::RichText::new(format!("v{VERSION}")).weak().small());
                 });
             });
         });
 
-        egui::TopBottomPanel::bottom("bottom_nav").show(ctx, |ui| {
-            ui.horizontal_centered(|ui| {
-                if ui.selectable_label(self.page==Page::Chat, self.tr("chat")).clicked() { self.page=Page::Chat; }
-                if ui.selectable_label(self.page==Page::History, self.tr("history")).clicked() { self.page=Page::History; }
-                if ui.selectable_label(self.page==Page::Settings, self.tr("settings")).clicked() { self.page=Page::Settings; }
-                ui.separator();
-                ui.label(egui::RichText::new(format!("DefCode {VERSION}")).weak().small());
+        egui::TopBottomPanel::bottom("bottom_nav").frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(0, 10))).show(ctx, |ui| {
+            ui.vertical_centered(|ui| {
+                egui::Frame::group(ui.style())
+                    .fill(if self.light { egui::Color32::from_rgb(250,250,255) } else { egui::Color32::from_rgb(25,28,40) })
+                    .stroke(egui::Stroke::new(1.0, if self.light { egui::Color32::from_rgb(225,227,238) } else { egui::Color32::from_rgb(58,62,82) }))
+                    .corner_radius(egui::CornerRadius::same(22))
+                    .inner_margin(egui::Margin::symmetric(18, 8))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            for (page, icon, label) in [
+                                (Page::Chat, "✧", self.tr("chat")),
+                                (Page::History, "◷", self.tr("history")),
+                                (Page::Settings, "⚙", self.tr("settings")),
+                            ] {
+                                let active = self.page == page;
+                                let text = if active { format!("{}  {}", icon, label) } else { icon.to_owned() };
+                                if ui.selectable_label(active, text).clicked() { self.page = page; }
+                            }
+                        });
+                    });
             });
         });
 
