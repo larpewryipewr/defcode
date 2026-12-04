@@ -244,13 +244,14 @@ def _plugins_menu(manager: PluginManager) -> None:
         if installed:
             for plugin in installed:
                 state = "\033[32mON\033[0m" if plugin["enabled"] else "OFF"
-                print(f"  • {plugin['name']} v{plugin['version']} [{state}] — {plugin['description']}")
+                print(f"  • [{plugin.get('type', 'PY')}] {plugin['name']} v{plugin['version']} [{state}] — {plugin['description']}")
         else:
             print(f"  No plugins installed. Plugin folder: {manager.plugins_dir}")
         print("\n  1. Install from local folder")
         print("  2. Enable plugin")
         print("  3. Disable plugin")
         print("  4. Refresh plugin list")
+        print("  5. Uninstall plugin")
         print("  0. Back to chat")
         choice = input("Plugins > ").strip().lower()
         if choice in {"0", "q", "back", "exit"}:
@@ -278,8 +279,16 @@ def _plugins_menu(manager: PluginManager) -> None:
                 print(f"\033[31mPlugin action failed: {exc}\033[0m")
         elif choice == "4":
             continue
+        elif choice == "5":
+            name = input("Plugin name: ").strip()
+            if name and input("Uninstall this plugin? Type YES: ").strip() == "YES":
+                try:
+                    manager.uninstall(name)
+                    print(f"Removed: {name}")
+                except (ValueError, OSError) as exc:
+                    print(f"Uninstall failed: {exc}")
         else:
-            print("Choose 0–4.")
+            print("Choose 0–5.")
 
 
 def _make_generation(config: dict[str, Any], kind: str, prompt: str, bundle: AttachmentBundle, output_dir: str) -> None:
@@ -438,6 +447,13 @@ def _plugins_command(manager: PluginManager, args: list[str]) -> None:
         except (ValueError, OSError, FileExistsError) as exc:
             print(f"Install failed: {exc}")
         return
+    if action == "uninstall" and len(args) >= 2:
+        try:
+            manager.uninstall(args[1])
+            print(f"Uninstalled: {args[1]}")
+        except (ValueError, OSError) as exc:
+            print(f"Uninstall failed: {exc}")
+        return
     if action in {"enable", "disable"} and len(args) >= 2:
         name = args[1]
         if action == "enable":
@@ -451,7 +467,7 @@ def _plugins_command(manager: PluginManager, args: list[str]) -> None:
         except (ValueError, OSError) as exc:
             print(f"Plugin action failed: {exc}")
         return
-    print("Usage: :plugins [list|install FOLDER|enable NAME|disable NAME]")
+    print("Usage: :plugins [list|install FILE_OR_FOLDER|enable NAME|disable NAME|uninstall NAME]")
 
 
 def _interactive(initial_attachments: list[str] | None = None) -> int:
@@ -612,7 +628,7 @@ def build_parser() -> argparse.ArgumentParser:
     config_parser.add_argument("value", nargs="?")
     sub.add_parser("setup", help="interactive first-run setup")
     plugins = sub.add_parser("plugins", help="manage plugins")
-    plugins.add_argument("operation", choices=["list", "install", "enable", "disable"], nargs="?", default="list")
+    plugins.add_argument("operation", choices=["list", "install", "enable", "disable", "uninstall"], nargs="?", default="list")
     plugins.add_argument("name_or_path", nargs="?")
     agent = sub.add_parser("agent", help="scan workspace and create a project automatically")
     agent.add_argument("prompt")
@@ -675,7 +691,7 @@ def main(argv: list[str] | None = None) -> int:
             _plugins_command(manager, [])
         elif operation == "install" and target:
             _plugins_command(manager, ["install", target])
-        elif operation in {"enable", "disable"} and target:
+        elif operation in {"enable", "disable", "uninstall"} and target:
             _plugins_command(manager, [operation, target])
         else:
             parser.error("plugins install|enable|disable requires a path or name")
