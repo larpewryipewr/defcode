@@ -488,6 +488,16 @@ impl eframe::App for DefCodeApp {
                 ui.label(egui::RichText::new("✦").size(23.0).color(egui::Color32::from_rgb(155,140,255)));
                 ui.heading(egui::RichText::new("DefCode").strong().size(21.0));
                 ui.label(egui::RichText::new("AI workspace · Rust GUI").weak().small());
+                if ui.button("🐾 Pet").on_hover_text("Launch the animated desktop pet").clicked() {
+                    let executable = env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf()));
+                    if let Some(dir) = executable {
+                        let pet = dir.join(if cfg!(windows) { "defcode-pet.exe" } else { "defcode-pet" });
+                        match Command::new(pet).spawn() {
+                            Ok(_) => self.status = "DefCode Pet launched.".into(),
+                            Err(error) => self.status = format!("Could not launch pet: {error}"),
+                        }
+                    }
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button(if self.light {"☾"} else {"☀"}).on_hover_text(self.tr("theme")).clicked() { self.light=!self.light; }
                     egui::ComboBox::from_id_salt("language").selected_text(self.lang.to_uppercase()).show_ui(ui, |ui| {
@@ -521,6 +531,39 @@ impl eframe::App for DefCodeApp {
                     });
             });
         });
+
+        egui::SidePanel::left("history_rail")
+            .resizable(true)
+            .default_width(205.0)
+            .min_width(170.0)
+            .max_width(260.0)
+            .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(12, 14)))
+            .show(ctx, |ui| {
+                ui.heading(egui::RichText::new("Workspace").size(17.0));
+                ui.add_space(10.0);
+                if ui.add_sized([ui.available_width(), 34.0], egui::Button::new("＋  New chat")).clicked() {
+                    self.page = Page::Chat;
+                }
+                ui.add_space(10.0);
+                ui.label(egui::RichText::new("RECENT MESSAGES").weak().size(10.0));
+                egui::ScrollArea::vertical().max_height(ui.available_height() - 150.0).show(ui, |ui| {
+                    let recent: Vec<String> = self.messages.iter().filter(|m| m.role == "user").rev().take(12)
+                        .map(|m| m.text.chars().take(34).collect::<String>()).collect();
+                    if recent.is_empty() {
+                        ui.label(egui::RichText::new("Your conversations will appear here").weak().small());
+                    } else {
+                        for line in recent.iter().rev() {
+                            if ui.selectable_label(false, line).clicked() { self.page = Page::History; }
+                        }
+                    }
+                });
+                ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+                    ui.separator();
+                    if ui.button("⚙  Settings").clicked() { self.page = Page::Settings; }
+                    if ui.button("⌘  Plugin Manager").clicked() { self.page = Page::Plugins; }
+                    ui.label(egui::RichText::new("DefCode Full · GUI 0.1.9").weak().small());
+                });
+            });
 
         egui::CentralPanel::default().show(ctx, |ui| {
             self.draw_aurora(ui);
