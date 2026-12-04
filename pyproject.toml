@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "defcode-terminal"
-version = "0.1.7"
+version = "0.1.8"
 description = "DefCode cross-platform AI coding assistant and project builder"
 readme = "README.md"
 requires-python = ">=3.11"
