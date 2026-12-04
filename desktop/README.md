@@ -32,3 +32,29 @@ You can override engine discovery with `DEFCODE_ENGINE=/path/to/defcode`.
 ## Design references
 
 The interface adapts the visual ideas of Aurora Background, Bottom Nav Bar and AI Prompt Box from 21st.dev to a native Rust/egui implementation. The original components are React/Tailwind-based and are not directly embedded in this native application.
+
+
+## Install and create launchers
+
+After installing the DefCode Python engine and Rust stable:
+
+### Fedora / Linux
+
+From the repository root:
+
+```sh
+chmod +x desktop/install-desktop.sh
+./desktop/install-desktop.sh
+```
+
+This builds the native GUI, installs it to `~/.local/bin/defcode-desktop`, and creates a `.desktop` launcher in `~/.local/share/applications` so it appears in the desktop app menu. It also installs a simple SVG application icon.
+
+### Windows
+
+Open PowerShell in the repository root:
+
+```powershell
+.\desktop\install-desktop.ps1
+```
+
+This builds the GUI, installs it under `%LOCALAPPDATA%\Programs\DefCode`, and creates shortcuts on the Desktop and in the Start Menu.
