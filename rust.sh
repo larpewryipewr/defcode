@@ -52,7 +52,7 @@ exec "$INSTALL_HOME/rust/defcode-rs" "\$@"
 EOF
 chmod 755 "$BIN_DIR/defcode-rs"
 
-printf '\nDefCode Rust UI 0.1.6 installed: %s\n' "$BIN_DIR/defcode-rs"
+printf '\nDefCode Rust UI 0.1.7 installed: %s\n' "$BIN_DIR/defcode-rs"
 printf '%s\n' "The Python engine is required for model requests."
 case ":$PATH:" in
     *":$BIN_DIR:"*) ;;
