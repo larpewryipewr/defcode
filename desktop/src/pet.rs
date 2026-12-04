@@ -247,7 +247,7 @@ impl eframe::App for PetApp {
                 });
             });
             ui.label(egui::RichText::new(
-                if self.walking { "Питомец гуляет по экрану · перетащи окно, чтобы остановить" }
+                if self.walking { "Питомец гуляет поверх рабочего стола · нажми Ⅱ для паузы" }
                 else { "Питомец на паузе · нажми ▶, чтобы продолжить" }
             ).weak().small());
         });
@@ -263,7 +263,6 @@ fn main() -> eframe::Result {
             .with_title("DefCode Pet")
             .with_decorations(false)
             .with_transparent(true)
-            .with_movable_by_window_background(true)
             .with_window_level(egui::WindowLevel::AlwaysOnTop),
         ..Default::default()
     };
