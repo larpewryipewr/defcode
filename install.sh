@@ -76,7 +76,7 @@ EOF
 chmod 755 "$LAUNCHER"
 
 say ""
-say "DefCode 0.1.6 was installed successfully."
+say "DefCode 0.1.7 was installed successfully."
 say "Engine version:"
 "$VENV_DIR/bin/defcode" --version || true
 say "Launcher: $LAUNCHER"
@@ -86,10 +86,20 @@ case ":$PATH:" in
        say "  export PATH=\"$BIN_DIR:\$PATH\"" ;;
 esac
 say ""
-case "${LC_ALL:-${LC_MESSAGES:-${LANG:-en}}}" in ru*) say "Следующие шаги:" ;; nl*) say "Volgende stappen:" ;; de*) say "Nächste Schritte:" ;; es*) say "Siguientes pasos:" ;; fr*) say "Étapes suivantes :" ;; *) say "Next steps:" ;; esac
+LANG_TAG="${LC_ALL:-${LC_MESSAGES:-${LANG:-en}}}"
+case "$LANG_TAG" in
+  ru*) DONE="DefCode 0.1.7 успешно установлен."; NEXT="Следующие шаги:"; VIDEO="Для обработки видео отдельно установи FFmpeg."; RUST="Rust-интерфейс: ./installrust.sh (нужны Git и Rust/Cargo)." ;;
+  nl*) DONE="DefCode 0.1.7 is succesvol geïnstalleerd."; NEXT="Volgende stappen:"; VIDEO="Installeer FFmpeg apart voor videoverwerking."; RUST="Rust-interface: ./installrust.sh (Git en Rust/Cargo vereist)." ;;
+  de*) DONE="DefCode 0.1.7 wurde erfolgreich installiert."; NEXT="Nächste Schritte:"; VIDEO="Installiere FFmpeg separat für die Videoverarbeitung."; RUST="Rust-Oberfläche: ./installrust.sh (Git und Rust/Cargo erforderlich)." ;;
+  es*) DONE="DefCode 0.1.7 se instaló correctamente."; NEXT="Siguientes pasos:"; VIDEO="Instala FFmpeg por separado para procesar vídeos."; RUST="Interfaz Rust: ./installrust.sh (requiere Git y Rust/Cargo)." ;;
+  fr*) DONE="DefCode 0.1.7 installé avec succès."; NEXT="Étapes suivantes :"; VIDEO="Installez FFmpeg séparément pour traiter les vidéos."; RUST="Interface Rust : ./installrust.sh (Git et Rust/Cargo requis)." ;;
+  *) DONE="DefCode 0.1.7 installed successfully."; NEXT="Next steps:"; VIDEO="Install FFmpeg separately for video attachments."; RUST="Optional Rust UI: run ./installrust.sh (requires Git and Rust/Cargo)." ;;
+esac
+say "$DONE"
+say "$NEXT"
 say "  defcode setup"
 say "  defcode doctor"
 say ""
-say "For video attachments, install FFmpeg separately."
-say "Optional Rust UI: run ./installrust.sh (requires Git and Rust/Cargo)."
+say "$VIDEO"
+say "$RUST"
 say "Run 'defcode --help' to see available commands."
