@@ -2,7 +2,8 @@ use eframe::egui;
 use std::env;
 use std::fs;
 use std::path::PathBuf;
-use std::process::Command;
+use std::io::Write;
+use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 
@@ -306,7 +307,7 @@ impl DefCodeApp {
         if let Ok(entries) = fs::read_dir(&python_dir) {
             for entry in entries.flatten() {
                 let path = entry.path();
-                let is_def = path.is_file() && path.extension().map(|s| s.eq_ignore_ascii_case("def")).unwrap_or(false);
+                let is_def = path.is_file() && path.extension().and_then(|s| s.to_str()).map(|s| s.eq_ignore_ascii_case("def")).unwrap_or(false);
                 let is_py = path.is_dir() && path.join("plugin.json").exists();
                 if !is_def && !is_py { continue; }
                 let name = if is_def { path.file_stem().unwrap_or_default().to_string_lossy().to_string() } else { path.file_name().unwrap_or_default().to_string_lossy().to_string() };
@@ -318,9 +319,27 @@ impl DefCodeApp {
                     ui.label(if active { "Enabled" } else { "Disabled" });
                     if ui.small_button(if active { "Disable" } else { "Enable" }).clicked() {
                         let action = if active { "disable" } else { "enable" };
-                        match Command::new(engine_path()).args(["plugins", action, &plugin_id]).output() {
-                            Ok(output) if output.status.success() => self.status = format!("{name}: {action} requested. Use the CLI to confirm code plugin activation."),
-                            Ok(output) => self.status = String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+                        let result = if action == "enable" && is_py {
+                            let mut child = Command::new(engine_path())
+                                .args(["plugins", action, &plugin_id])
+                                .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())
+                                .spawn();
+                            match child.as_mut() {
+                                Ok(process) => {
+                                    if let Some(mut input) = process.stdin.take() { let _ = input.write_all(b"YES\n"); }
+                                    child.unwrap().wait_with_output()
+                                }
+                                Err(error) => Err(std::io::Error::new(std::io::ErrorKind::Other, error.to_string())),
+                            }
+                        } else {
+                            Command::new(engine_path()).args(["plugins", action, &plugin_id]).output()
+                        };
+                        match result {
+                            Ok(output) if output.status.success() => self.status = format!("{name}: {action} completed."),
+                            Ok(output) => self.status = {
+                                let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+                                if stderr.is_empty() { String::from_utf8_lossy(&output.stdout).trim().to_owned() } else { stderr }
+                            },
                             Err(error) => self.status = format!("Plugin manager error: {error}"),
                         }
                     }
@@ -335,8 +354,26 @@ impl DefCodeApp {
         if let Ok(entries) = fs::read_dir(rust_dir) {
             for entry in entries.flatten() {
                 let path = entry.path();
-                if path.extension().map(|s| s.eq_ignore_ascii_case("def") || s.eq_ignore_ascii_case("enabled")).unwrap_or(false) { continue; }
-                if path.is_file() {
+                let extension = path.extension().and_then(|s| s.to_str()).unwrap_or("");
+                if extension.eq_ignore_ascii_case("enabled") { continue; }
+                if path.is_file() && extension.eq_ignore_ascii_case("def") {
+                    let name = path.file_stem().unwrap_or_default().to_string_lossy().to_string();
+                    let active = path.with_file_name(format!("{name}.def.enabled")).exists();
+                    ui.horizontal(|ui| {
+                        ui.label("DEF");
+                        ui.label(egui::RichText::new(&name).strong());
+                        ui.label(if active { "Enabled" } else { "Disabled" });
+                        if ui.small_button(if active { "Disable" } else { "Enable" }).clicked() {
+                            let action = if active { "disable" } else { "enable" };
+                            let mut command = if cfg!(windows) { Command::new("defcode-rs.exe") } else { Command::new("defcode-rs") };
+                            match command.args(["plugins", action, &name]).output() {
+                                Ok(output) if output.status.success() => self.status = format!("{name}: {action} completed."),
+                                Ok(output) => self.status = String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+                                Err(error) => self.status = format!("Rust DEF plugin manager error: {error}"),
+                            }
+                        }
+                    });
+                } else if path.is_file() {
                     ui.horizontal(|ui| {
                         ui.label("RUST");
                         ui.label(path.file_name().unwrap_or_default().to_string_lossy().to_string());
