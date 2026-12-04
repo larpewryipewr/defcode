@@ -1,3 +1,15 @@
+## 0.1.9 / 0.9.0-rust
+
+- Split product naming: DefCode Lite 0.1.9 (Python CLI), DefCode Full 0.9.0-rust (Rust terminal frontend), and DefCode GUI 0.1.9.
+- Add request timing and provider-reported input/output token usage; approximate counts are marked with ~ when the provider omits usage.
+- Add portable data-only .DEF plugins shared by Lite and Full.
+- Add standalone .PY plugin import and uninstall support in Lite; code plugins remain unsandboxed.
+- Add native Rust Full plugin manager for .DEF and locally compiled .RUST plugins, with an explicit confirmation before native plugin execution.
+- Add GUI Plugin Manager page and improve the desktop history rail and navigation.
+- Add the animated DefCode Pet companion window with prompt input and file attachments.
+- Add .sh/.bat/.ps1 uninstallers and rustapp installer entry points.
+- Add cross-platform release workflows and packaging definitions for Debian, RPM, Arch, Windows and macOS.
+
 # Changelog
 
 ## 0.1.8
