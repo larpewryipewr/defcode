@@ -1,38 +1,27 @@
-# DefCode Terminal
+# DefCode 0.1.5
 
 <p align="center">
   <img src="assets/defcode-logo.webp" alt="DefCode logo" width="180">
 </p>
 
-DefCode — кроссплатформенный ИИ-помощник программиста в терминале. Он подключается к облачным API и локальным моделям, читает файлы, анализирует изображения и кадры видео, а также создаёт готовые программы и многoфайловые проекты.
+DefCode is a cross-platform AI coding assistant with a terminal interface, workspace scanner, SDK discovery and automatic project-file generation.
 
-## Возможности
+## What's new in 0.1.5
 
-- Провайдеры: Ollama, OpenAI-compatible API (локальный сервер модели), OpenAI API и Anthropic API.
-- Вложения: текст и исходный код, PDF (опциональный пакет), DOCX, PPTX, XLSX, изображения PNG/JPEG/WebP/GIF.
-- Видео: FFmpeg извлекает до четырёх кадров с интервалом примерно 10 секунд; кадры прикрепляются к запросу как изображения.
-- Генерация: режим ready создаёт готовую программу с README, project создаёт структуру проекта с несколькими файлами.
-- Профили: Mini, Small, Medium, Large и Max задают лимит длины ответа.
-- Плагины: локальные расширения из отдельного репозитория larpewryipewr/defcode-plugin.
-- Платформы: Windows, Linux, macOS и FreeBSD/другие Unix-подобные ОС при наличии Python 3.11+.
+- Corrected terminal branding: the startup name is DefCode.
+- Improved provider and workspace settings.
+- Providers: Ollama, OpenAI / ChatGPT API, Claude Platform, GLM / Z.ai, OpenRouter and Kimi / Moonshot.
+- Custom provider support for OpenAI-compatible Chat Completions endpoints. Custom Anthropic-compatible endpoints are planned for a later version; the built-in Claude Platform provider remains available.
+- REPL aliases using :, / and ! for model, mode, settings, plugin manager, update, SDK scan and workspace agent.
+- Workspace agent scans the selected project, detects SDKs and writes generated files into a new DefCodeProjects subfolder.
+- Safety gate blocks destructive command names, shell chaining, redirection and shell expansion. DefCode does not execute arbitrary system commands.
+- Rust terminal UI for Windows and Linux, with .exe, .deb and .rpm build workflows.
 
-Модель и API должны поддерживать vision, если нужно анализировать фото или кадры видео.
+## Install the Python engine
 
-## Установка
+Python 3.11 or newer is required.
 
-Для установки доступны три установщика в корне репозитория:
-
-| Файл | Система |
-|---|---|
-| install.sh | Linux, macOS, FreeBSD и Unix-подобные системы |
-| install.ps1 | Windows PowerShell |
-| install.bat | Windows CMD (запускает install.ps1) |
-
-Требуется Python 3.11 или новее. Для install.sh нужны tar и один из инструментов curl или fetch. Установщик PowerShell скачивает исходный архив GitHub, если его запускают отдельно от клона репозитория.
-
-### Linux / macOS / FreeBSD
-
-Из клона репозитория:
+### Linux, macOS and FreeBSD
 
 ~~~sh
 git clone https://github.com/larpewryipewr/defcode.git
@@ -41,17 +30,13 @@ chmod +x install.sh
 ./install.sh
 ~~~
 
-Или скачать и запустить скрипт:
+One-line shell install:
 
 ~~~sh
 curl -fsSL https://raw.githubusercontent.com/larpewryipewr/defcode/main/install.sh | sh
 ~~~
 
-Команда defcode устанавливается в ~/.local/bin. При необходимости добавь этот каталог в PATH, как подскажет установщик.
-
 ### Windows PowerShell
-
-Открой PowerShell в папке репозитория:
 
 ~~~powershell
 git clone https://github.com/larpewryipewr/defcode.git
@@ -61,181 +46,160 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 
 ### Windows CMD
 
-Запусти install.bat из папки репозитория:
-
 ~~~bat
 git clone https://github.com/larpewryipewr/defcode.git
 cd defcode
 install.bat
 ~~~
 
-PowerShell-установщик добавляет DefCode\venv\Scripts в пользовательский PATH. Открой новое окно терминала после установки.
+Installers create a dedicated virtual environment and do not request or store API key values. Default locations:
 
-### Что делают установщики
+- Unix-like systems: ~/.local/share/defcode/venv
+- Windows: %LOCALAPPDATA%\DefCode\venv
 
-- Проверяют наличие Python 3.11+.
-- Скачивают исходники DefCode, если запуск идёт не из клона репозитория.
-- Создают отдельное виртуальное окружение в пользовательском каталоге.
-- Устанавливают пакет DefCode и команду defcode.
-- Не запрашивают и не сохраняют API-ключи.
-
-По умолчанию виртуальное окружение размещается в ~/.local/share/defcode/venv на Unix-подобных системах и %LOCALAPPDATA%\DefCode\venv на Windows. Можно изменить каталог установки переменной DEFCODE_HOME.
-
-После установки:
+After installation:
 
 ~~~bash
+defcode --version
 defcode setup
 defcode doctor
 defcode
 ~~~
 
-Для извлечения текста из PDF установи дополнительный пакет внутри окружения или используй обычную установку исходников с опцией PDF. Для видео установи FFmpeg и проверь его командой ffmpeg -version.
+For video frame extraction, install FFmpeg separately. For PDF extraction, install the optional package with pip in the DefCode environment.
 
-## Настройка провайдеров
+## Providers and API keys
 
-~~~bash
-defcode config set provider ollama
-defcode config set model qwen2.5-coder:7b
-defcode config set base_url http://localhost:11434
-~~~
-
-Для локального OpenAI-совместимого сервера:
-
-~~~bash
-defcode config set provider openai-compatible
-defcode config set model LOCAL_MODEL_NAME
-defcode config set base_url http://localhost:1234/v1
-~~~
-
-Для OpenAI API:
-
-~~~bash
-defcode config set provider openai
-defcode config set model MODEL_NAME
-~~~
-
-Перед запуском установи переменную OPENAI_API_KEY в окружении системы. Для Anthropic используй provider anthropic, имя модели и переменную ANTHROPIC_API_KEY. Секреты не записываются в config.json и не выводятся командой doctor.
-
-## Режимы
-
-~~~bash
-defcode config set mode Mini
-defcode config set mode Small
-defcode config set mode Medium
-defcode config set mode Large
-defcode config set mode Max
-~~~
-
-Режим влияет на максимальный размер ответа (от 512 до 8192 токенов). Реальный набор возможностей зависит от выбранной модели и ограничений провайдера.
-
-## Использование
-
-Интерактивный режим:
-
-~~~bash
-defcode
-~~~
-
-Прикрепить файлы и задать вопрос:
-
-~~~bash
-defcode ask "Проанализируй этот проект" --attach ./src --attach ./README.md
-defcode ask "Что происходит на изображении?" --attach ./screen.png
-defcode ask "Кратко опиши ролик" --attach ./video.mp4
-~~~
-
-Создать программу или проект:
-
-~~~bash
-defcode create ready "Сделай простой таймер с графическим интерфейсом"
-defcode create project "Создай заметочник с поиском и сохранением данных"
-~~~
-
-Внутри интерактивного режима доступны :attach, :create ready, :create project, :mode, :provider, :plugins, :clear и :quit. Пути с пробелами заключай в кавычки.
-
-Результаты сохраняются в папке defcode-output/. DefCode не запускает сгенерированный код автоматически. Перед запуском проверь созданные файлы и их зависимости.
-
-## Плагины
-
-Репозиторий: https://github.com/larpewryipewr/defcode-plugin
-
-~~~bash
-defcode plugins install ./my-plugin
-defcode plugins list
-defcode plugins enable my-plugin
-defcode plugins disable my-plugin
-~~~
-
-Плагины — доверенный Python-код и не запускаются в песочнице. Включай только те плагины, исходники которых ты проверил.
-
-## Сборка
-
-GitHub Actions собирает отдельные исполняемые файлы для Windows, Linux и macOS при запуске workflow Build binaries или публикации тега v*. Для FreeBSD и других Unix-систем рекомендуется установка из исходников через Python: универсальный бинарный артефакт для них этим workflow не заявлен.
-
-## Разработка и тесты
-
-~~~bash
-python -m pip install -e .
-python -m unittest discover -s tests -v
-~~~
-
-## Безопасность
-
-- API-ключи берутся только из переменных окружения.
-- Вложения читаются с локального диска и отправляются выбранному провайдеру; учитывай политику приватности провайдера.
-- Сгенерированные файлы не выполняются автоматически.
-- Перед запуском сгенерированных программ и включением плагинов проверяй их код.
-
-
-## Provider menu and custom APIs
-
-Open the interactive settings menu with :settings (also /settings or !settings). Available presets:
-
-| Provider | API protocol | Default endpoint | Environment variable |
+| Provider | API protocol | Base URL | Environment variable |
 |---|---|---|---|
-| Ollama | Ollama | http://localhost:11434 | No key by default |
+| Ollama | Native Ollama | http://localhost:11434 | No key by default |
 | OpenAI / ChatGPT models | OpenAI Chat Completions | https://api.openai.com/v1 | OPENAI_API_KEY |
 | Claude Platform | Anthropic Messages | https://api.anthropic.com | ANTHROPIC_API_KEY |
 | GLM / Z.ai | OpenAI-compatible | https://api.z.ai/api/paas/v4 | ZAI_API_KEY |
 | OpenRouter | OpenAI-compatible | https://openrouter.ai/api/v1 | OPENROUTER_API_KEY |
 | Kimi / Moonshot | OpenAI-compatible | https://api.moonshot.ai/v1 | KIMI_API_KEY |
-| OpenAI-compatible local API | OpenAI-compatible | Your local URL | OPENAI_COMPATIBLE_API_KEY |
-| Custom API | OpenAI- or Anthropic-compatible | Your URL | Your chosen variable name |
+| Local OpenAI-compatible server | OpenAI-compatible | Your server URL | OPENAI_COMPATIBLE_API_KEY |
+| Custom API | OpenAI-compatible | Your endpoint URL | Your chosen variable name |
 
-Use any model ID supported by the selected provider. The ChatGPT consumer subscription is not an API key; OpenAI API access is configured separately.
+Select a provider in the settings menu. Enter the exact model ID supported by that provider.
 
-To add a custom endpoint: :settings -> 4. Add custom API provider. Choose OpenAI-compatible or Anthropic-compatible protocol, then enter a display name, base URL, environment variable name and model ID. DefCode stores only the environment variable name, never the API key itself.
+The ChatGPT consumer subscription is not an API key: OpenAI API access and billing are configured separately. Claude Platform uses Anthropic's Messages API.
 
-Example PowerShell session:
+GitHub Models is not an AI provider in this release. GitHub retired the Models playground, catalog and inference API on July 30, 2026. GitHub repository integration remains available as a separate plugin.
+
+### Custom OpenAI-compatible API
+
+Inside DefCode:
+
+~~~text
+:settings
+4. Add custom API provider
+~~~
+
+Enter a display name, Base URL, API-key environment variable name and model ID. The custom endpoint must implement the OpenAI Chat Completions request and response format.
+
+Example environment variables:
 
 ~~~powershell
 $env:OPENROUTER_API_KEY = "your-key"
 ~~~
 
-Example Unix shell:
-
 ~~~sh
 export OPENROUTER_API_KEY="your-key"
 ~~~
 
-GitHub Models is not an active AI provider: GitHub retired its Models playground, catalog and inference API on July 30, 2026. GitHub repository access is available through the separate GitHub plugin.
+DefCode stores the environment variable name, never the secret value.
 
-## REPL command aliases
+## Terminal commands
 
-Inside DefCode, all three command prefixes work (:, / and !):
+All interactive aliases accept :, / and !.
 
-| Action | Commands |
+| Action | Command examples |
 |---|---|
 | Change model | :model MODEL_ID, /model MODEL_ID, !model MODEL_ID |
 | Change mode | :mode Max, /mode Max, !mode Max |
-| Settings menu | :settings, /settings, !settings |
+| Settings | :settings, /settings, !settings |
 | Plugin manager | :pluginmenu, /pluginmenu, !pluginmenu |
+| Update | :update, /update, !update |
+| Select workspace | :workspace PATH |
+| Discover SDKs | :sdk |
+| Automatic project creation | :agent DESCRIPTION |
+| Check a proposed command | :cmdcheck COMMAND |
 
-Entering :model without a model ID prompts for one. Entering :mode without a value opens the mode picker.
+Available response modes: Mini (512), Small (1024), Medium (2048), Large (4096) and Max (8192) output tokens, subject to provider limits.
+
+## Workspace agent and SDK discovery
+
+Select the project folder:
+
+~~~bash
+defcode workspace ./my-project
+defcode sdk
+defcode agent "Create an Android application with a settings screen" --workspace ./my-project
+~~~
+
+Or use the interactive terminal:
+
+~~~text
+:workspace ./my-project
+:sdk
+:agent Create a small Rust CLI that reads a JSON file
+~~~
+
+DefCode detects SDK tools from PATH and common environment variables, including Rust/Cargo, Android platform tools and SDK paths, Java/JDK, Gradle, Node.js, Python, FFmpeg, Go, .NET and CMake.
+
+The workspace agent reads source/configuration files from the selected directory, skips known dependency/build folders and common secret files, then writes a new project under:
+
+~~~text
+<workspace>/DefCodeProjects/<generated-project>/
+~~~
+
+Existing generated projects are not overwritten. The model chooses project structure and references the SDKs found on the computer. SDK discovery checks paths and environment variables; it does not run SDK binaries automatically.
+
+### Safety boundary
+
+DefCode 0.1.5 creates and reads files inside the selected workspace. It does not execute generated programs or arbitrary shell commands. The command guard blocks destructive operations such as sudo, rm, del, disk formatting, shutdown/reboot commands, shell expansion, pipes, redirection and command chaining. A recognized build/test command is only classified as a candidate; this release does not launch it automatically.
+
+Use :cmdcheck to see how a proposed command is classified. Do not put credentials, private keys or production secrets in a project folder that you ask an AI provider to scan.
+
+## Rust terminal UI
+
+The Rust frontend provides a native Rust terminal prompt and safe argument-vector delegation to the DefCode Python engine. The Python engine still performs AI requests, file generation and provider handling; the Rust binary is the terminal UI/launcher, not a fully independent rewrite of the AI backend.
+
+### Linux
+
+~~~sh
+./rust.sh
+~~~
+
+Requires Rust/Cargo and Git. The script builds the Rust frontend, installs it under the user data directory and creates the defcode-rs launcher in ~/.local/bin.
+
+### Windows
+
+~~~powershell
+.\rust.ps1
+~~~
+
+Requires Rust/Cargo and Git. It builds defcode-rs.exe and installs it under the user Programs directory. The Python engine must also be installed.
+
+Rust UI commands include :model, :mode, :settings, :pluginmenu, :sdk, :workspace, :agent, :update, :chat and :quit.
+
+### Build artifacts
+
+GitHub Actions has a Rust UI workflow for:
+
+- Windows: defcode-rs.exe
+- Ubuntu Linux: release binary, .deb and .rpm packages
+
+Open Actions → Rust UI builds → the latest run → Artifacts to download the builds. The binaries are generated by GitHub Actions; they are not checked into the source repository.
 
 ## GitHub plugin
 
-Clone the plugins repository and install its first GitHub integration:
+GitHub repository features are provided by the read-only GitHub plugin in:
+
+https://github.com/larpewryipewr/defcode-plugin/tree/main/examples/github
+
+Install it from a local clone:
 
 ~~~bash
 git clone https://github.com/larpewryipewr/defcode-plugin.git
@@ -243,35 +207,51 @@ defcode plugins install ./defcode-plugin/examples/github
 defcode plugins enable github
 ~~~
 
-Use :pluginmenu to manage installed plugins, then try:
+Commands:
 
 ~~~text
+:pluginmenu
 :github help
-:github repo larpewryipewr/defcode
-:github issues larpewryipewr/defcode
-:github commits larpewryipewr/defcode 5
-:github file larpewryipewr/defcode README.md
+:github repo OWNER/REPO
+:github issues OWNER/REPO
+:github commits OWNER/REPO 5
+:github file OWNER/REPO README.md
+:github search rust terminal
 ~~~
 
-Public repository information works without a token within GitHub's unauthenticated API limits. Set GITHUB_TOKEN or GH_TOKEN in the OS environment for private repositories. This first version uses read-only GitHub API requests.
+Public repositories can be read without a token within GitHub's unauthenticated API limits. Set GITHUB_TOKEN or GH_TOKEN in the operating system environment for private repositories. The first plugin version uses read-only GET requests.
 
+## Generate a program or project
 
-## Update DefCode
+~~~bash
+defcode create ready "Create a desktop timer"
+defcode create project "Create a notes application with search"
+~~~
 
-Update to the latest version from the official GitHub main branch:
+The classic create command writes into defcode-output. The agent command uses the selected workspace and writes into DefCodeProjects.
+
+## Update
 
 ~~~bash
 defcode update
 ~~~
 
-You can also update from the interactive terminal with any supported prefix:
+Inside the terminal use :update, /update or !update. The updater downloads the official main-branch source, validates the archive structure and reinstalls DefCode in the same Python environment. Restart DefCode after a successful update.
 
-~~~text
-:update
-/update
-!update
+## Development and tests
+
+~~~bash
+python -m pip install -e .
+python -m unittest discover -s tests -v
+cargo check --manifest-path rust/Cargo.toml
 ~~~
 
-The updater downloads the source archive from this repository, validates the archive paths, and reinstalls DefCode in the same Python environment that runs the current command. It does not replace your config file or API keys. After a successful update, close the current DefCode session and start it again with defcode.
+Python CI runs on Windows, Linux and macOS. Rust UI builds run on Windows and Ubuntu Linux. FreeBSD is supported for the Python source install; the Rust packaging workflow does not produce a FreeBSD binary.
 
-The updater requires an internet connection and pip access to the Python package build dependencies. It updates from main, not from a pinned stable release.
+## Security notes
+
+- API key values come from environment variables, not config.json.
+- Workspace scans skip common credential files and dependency/build directories.
+- Generated paths are relative and checked against traversal.
+- Generated files are never executed automatically.
+- Plugins run with the current user's permissions and are not sandboxed. Review plugin source before enabling.

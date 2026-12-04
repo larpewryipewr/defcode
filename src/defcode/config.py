@@ -1,4 +1,4 @@
-"""Portable configuration, provider presets and mode limits."""
+"""DefCode settings, provider presets and workspace configuration."""
 
 from __future__ import annotations
 
@@ -11,15 +11,14 @@ from typing import Any
 MODE_LIMITS = {"Mini": 512, "Small": 1024, "Medium": 2048, "Large": 4096, "Max": 8192}
 
 PROVIDER_PRESETS: dict[str, dict[str, str]] = {
-    "ollama": {"label": "Ollama (local models)", "protocol": "ollama", "base_url": "http://localhost:11434", "api_key_env": ""},
-    "openai": {"label": "OpenAI API / ChatGPT models", "protocol": "openai", "base_url": "https://api.openai.com/v1", "api_key_env": "OPENAI_API_KEY"},
+    "ollama": {"label": "Ollama · local models", "protocol": "ollama", "base_url": "http://localhost:11434", "api_key_env": ""},
+    "openai": {"label": "OpenAI API · ChatGPT models", "protocol": "openai", "base_url": "https://api.openai.com/v1", "api_key_env": "OPENAI_API_KEY"},
     "anthropic": {"label": "Claude Platform", "protocol": "anthropic", "base_url": "https://api.anthropic.com", "api_key_env": "ANTHROPIC_API_KEY"},
-    "glm": {"label": "GLM / Z.ai", "protocol": "openai", "base_url": "https://api.z.ai/api/paas/v4", "api_key_env": "ZAI_API_KEY"},
+    "glm": {"label": "GLM · Z.ai", "protocol": "openai", "base_url": "https://api.z.ai/api/paas/v4", "api_key_env": "ZAI_API_KEY"},
     "openrouter": {"label": "OpenRouter", "protocol": "openai", "base_url": "https://openrouter.ai/api/v1", "api_key_env": "OPENROUTER_API_KEY"},
-    "kimi": {"label": "Kimi / Moonshot", "protocol": "openai", "base_url": "https://api.moonshot.ai/v1", "api_key_env": "KIMI_API_KEY"},
-    "openai-compatible": {"label": "OpenAI-compatible / local server", "protocol": "openai", "base_url": "http://localhost:1234/v1", "api_key_env": "OPENAI_COMPATIBLE_API_KEY"},
-    "custom-openai": {"label": "Custom OpenAI-compatible provider", "protocol": "openai", "base_url": "https://api.example.com/v1", "api_key_env": "CUSTOM_API_KEY"},
-    "custom-anthropic": {"label": "Custom Anthropic-compatible provider", "protocol": "anthropic", "base_url": "https://api.example.com", "api_key_env": "CUSTOM_API_KEY"},
+    "kimi": {"label": "Kimi · Moonshot", "protocol": "openai", "base_url": "https://api.moonshot.ai/v1", "api_key_env": "KIMI_API_KEY"},
+    "openai-compatible": {"label": "OpenAI-compatible local API", "protocol": "openai", "base_url": "http://localhost:1234/v1", "api_key_env": "OPENAI_COMPATIBLE_API_KEY"},
+    "custom-openai": {"label": "Custom OpenAI-compatible API", "protocol": "openai", "base_url": "https://api.example.com/v1", "api_key_env": "CUSTOM_API_KEY"},
 }
 
 PROVIDER_ALIASES = {
@@ -27,17 +26,17 @@ PROVIDER_ALIASES = {
     "openai-chatgpt": "openai",
     "claude": "anthropic",
     "claude-platform": "anthropic",
-    "claude-platform-api": "anthropic",
     "zai": "glm",
     "z.ai": "glm",
     "moonshot": "kimi",
     "github": "github-models",
     "custom": "custom-openai",
-    "custom-anthropic": "custom-anthropic",
     "custom-openai-compatible": "custom-openai",
 }
-PROVIDERS = set(PROVIDER_PRESETS)
-ALLOWED_SETTINGS = {"provider", "model", "base_url", "api_key_env", "protocol", "custom_provider_name", "mode", "timeout"}
+ALLOWED_SETTINGS = {
+    "provider", "model", "base_url", "api_key_env", "protocol",
+    "custom_provider_name", "mode", "timeout", "workspace",
+}
 
 
 def config_dir() -> Path:
@@ -64,6 +63,7 @@ def default_config() -> dict[str, Any]:
         "custom_provider_name": "",
         "mode": "Medium",
         "timeout": 180,
+        "workspace": str(Path.cwd()),
     }
 
 
@@ -73,10 +73,10 @@ def normalize_provider(name: str) -> str:
     if value == "github-models":
         raise ValueError(
             "GitHub Models was retired on July 30, 2026. "
-            "Use the GitHub plugin for repository operations or choose another AI provider."
+            "Use the GitHub plugin for repository operations."
         )
     if value not in PROVIDER_PRESETS:
-        raise ValueError("Unknown provider. Use: " + ", ".join(sorted(PROVIDER_PRESETS)))
+        raise ValueError("Unknown provider. Available: " + ", ".join(sorted(PROVIDER_PRESETS)))
     return value
 
 
@@ -87,8 +87,7 @@ def set_provider(data: dict[str, Any], provider: str) -> dict[str, Any]:
     data["base_url"] = preset["base_url"]
     data["protocol"] = preset["protocol"]
     data["api_key_env"] = preset["api_key_env"]
-    if key not in {"custom-openai", "custom-anthropic"}:
-        data["custom_provider_name"] = ""
+    data["custom_provider_name"] = ""
     return data
 
 
@@ -98,8 +97,7 @@ def _migrate_legacy_config(data: dict[str, Any], stored: dict[str, Any]) -> dict
     provider = str(stored.get("provider", "ollama")).lower()
     if provider == "openai":
         set_provider(data, "openai")
-        if stored.get("openai_base_url"):
-            data["base_url"] = stored["openai_base_url"]
+        data["base_url"] = stored.get("openai_base_url", data["base_url"])
     elif provider == "anthropic":
         set_provider(data, "anthropic")
     elif provider == "openai-compatible":
@@ -167,5 +165,9 @@ def set_setting(data: dict[str, Any], key: str, value: str) -> dict[str, Any]:
     elif key == "base_url":
         if not value.startswith(("https://", "http://")):
             raise ValueError("base_url must start with https:// or http://")
+    elif key == "workspace":
+        value = str(Path(value).expanduser())
+        if not value.strip():
+            raise ValueError("workspace path cannot be empty")
     data[key] = value
     return data

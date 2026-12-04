@@ -1,0 +1,29 @@
+[package]
+name = "defcode-rs"
+version = "0.1.5"
+edition = "2021"
+description = "DefCode terminal UI launcher written in Rust"
+license = "LicenseRef-Proprietary"
+readme = "README.md"
+
+[[bin]]
+name = "defcode-rs"
+path = "src/main.rs"
+
+[package.metadata.deb]
+maintainer = "DefCode contributors"
+copyright = "2026, DefCode contributors"
+extended-description = "Rust terminal interface for the DefCode AI coding assistant."
+depends = "$auto"
+section = "utility"
+priority = "optional"
+assets = [
+  ["target/release/defcode-rs", "usr/bin/defcode-rs", "755"],
+  ["README.md", "usr/share/doc/defcode-rs/README.md", "644"]
+]
+
+[package.metadata.generate-rpm]
+assets = [
+  { source = "target/release/defcode-rs", dest = "/usr/bin/defcode-rs", mode = "755" },
+  { source = "README.md", dest = "/usr/share/doc/defcode-rs/README.md", mode = "644" }
+]

@@ -20,5 +20,9 @@ set "EXIT_CODE=%ERRORLEVEL%"
 if not "%EXIT_CODE%"=="0" (
     echo.
     echo DefCode installation failed. See the error message above.
+    exit /b %EXIT_CODE%
 )
-exit /b %EXIT_CODE%
+echo.
+echo DefCode 0.1.5 Python engine installed.
+echo Optional Rust terminal UI: run rust.ps1 in PowerShell after installing Rust/Cargo.
+exit /b 0

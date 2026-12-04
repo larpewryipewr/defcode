@@ -1,0 +1,49 @@
+name: Rust UI builds
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+jobs:
+  linux-packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build Rust terminal UI
+        run: cargo build --release
+        working-directory: rust
+      - name: Install Linux packaging tools
+        run: |
+          cargo install cargo-deb --locked
+          cargo install cargo-generate-rpm --locked
+      - name: Build .deb
+        run: cargo deb
+        working-directory: rust
+      - name: Build .rpm
+        run: cargo generate-rpm
+        working-directory: rust
+      - uses: actions/upload-artifact@v4
+        with:
+          name: defcode-rust-linux
+          path: |
+            rust/target/release/defcode-rs
+            rust/target/debian/*.deb
+            rust/target/generate-rpm/*.rpm
+          if-no-files-found: error
+
+  windows-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build Rust terminal UI
+        run: cargo build --release
+        working-directory: rust
+      - uses: actions/upload-artifact@v4
+        with:
+          name: defcode-rust-windows
+          path: rust/target/release/defcode-rs.exe
+          if-no-files-found: error

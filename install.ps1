@@ -108,7 +108,7 @@ try {
         $env:Path = "$ScriptsDir;$env:Path"
     }
 
-    Write-Info "DefCode was installed successfully."
+    Write-Info "DefCode 0.1.5 was installed successfully."
     Write-Host ""
     Write-Host "Next steps:" -ForegroundColor Green
     Write-Host "  defcode setup"
@@ -116,7 +116,8 @@ try {
     Write-Host ""
     Write-Host "The user PATH has been updated. Reopen terminals to use DefCode there."
     Write-Host "For video attachments, install FFmpeg separately."
-    & (Join-Path $ScriptsDir "defcode.exe") version
+    Write-Host "Optional Rust terminal UI: run .\rust.ps1 (requires Rust/Cargo)."
+    & (Join-Path $ScriptsDir "defcode.exe") --version
 } finally {
     if (Test-Path $tempDir) {
         Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue

@@ -76,7 +76,9 @@ EOF
 chmod 755 "$LAUNCHER"
 
 say ""
-say "DefCode was installed successfully."
+say "DefCode 0.1.5 was installed successfully."
+say "Engine version:"
+"$VENV_DIR/bin/defcode" --version || true
 say "Launcher: $LAUNCHER"
 case ":$PATH:" in
     *":$BIN_DIR:"*) ;;
@@ -89,4 +91,5 @@ say "  defcode setup"
 say "  defcode doctor"
 say ""
 say "For video attachments, install FFmpeg separately."
+say "Optional Rust terminal UI: run ./rust.sh (requires Rust/Cargo)."
 say "Run 'defcode --help' to see available commands."

@@ -89,12 +89,21 @@ def _api_key(config: dict[str, Any]) -> str:
     if not env_name:
         return ""
     value = os.environ.get(env_name, "")
-    if not value and str(config.get("provider", "")) in {
-        "openai-compatible", "custom-openai", "custom-anthropic"
-    }:
+    fallback_names = {
+        "ZAI_API_KEY": ("GLM_API_KEY",),
+        "KIMI_API_KEY": ("MOONSHOT_API_KEY",),
+    }
+    if not value:
+        for fallback in fallback_names.get(env_name, ()):
+            value = os.environ.get(fallback, "")
+            if value:
+                break
+    if not value and str(config.get("provider", "")) in {"openai-compatible", "custom-openai", "custom-anthropic"}:
         return ""
     if not value:
-        raise ProviderError(f"API key is not configured. Set the {env_name} environment variable.")
+        alternatives = fallback_names.get(env_name, ())
+        suffix = " or " + " or ".join(alternatives) if alternatives else ""
+        raise ProviderError(f"API key is not configured. Set {env_name}{suffix} in the environment.")
     return value
 
 

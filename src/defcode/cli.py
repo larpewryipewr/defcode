@@ -8,6 +8,7 @@ import platform
 import shlex
 import shutil
 import sys
+from pathlib import Path
 from typing import Any
 
 from defcode import __version__
@@ -17,6 +18,8 @@ from defcode.generation import GenerationError, parse_generation_response, write
 from defcode.plugins import PluginManager
 from defcode.providers import ProviderError, complete
 from defcode.update import UpdateError, update_defcode
+from defcode.workbench import WorkspaceError, discover_sdks, format_workspace_context, resolve_workspace, write_workspace_project
+from defcode.command_guard import assess_command
 
 SYSTEM_PROMPT = (
     "Ты DefCode — помощник по разработке ПО. Отвечай на языке пользователя. "
@@ -68,7 +71,7 @@ def _run_update() -> int:
 
 def _provider_label(config: dict[str, Any]) -> str:
     provider = str(config.get("provider", "ollama"))
-    if provider in {"custom-openai", "custom-anthropic"} and config.get("custom_provider_name"):
+    if provider == "custom-openai" and config.get("custom_provider_name"):
         return f"{config['custom_provider_name']} ({provider})"
     return PROVIDER_PRESETS.get(provider, {}).get("label", provider)
 
@@ -86,6 +89,7 @@ def _show_settings(config: dict[str, Any]) -> None:
     print(f"  API URL  : {config.get('base_url', '')}")
     print(f"  Key env  : {config.get('api_key_env') or '(not required)'}")
     print(f"  Timeout  : {config.get('timeout', 180)} sec")
+    print(f"  Workspace: {config.get('workspace') or Path.cwd()}")
     print(f"  Config   : {config_dir() / 'config.json'}")
     print("  API keys are read from environment variables and are never saved in this file.\n")
 
@@ -143,35 +147,25 @@ def _set_mode(config: dict[str, Any], value: str = "") -> None:
 
 
 def _custom_provider_setup(config: dict[str, Any]) -> None:
-    print("\n\033[1mAdd custom API provider\033[0m")
-    print("  1. OpenAI-compatible Chat Completions")
-    print("  2. Anthropic-compatible Messages API")
-    choice = input("Protocol [1]: ").strip() or "1"
-    if choice not in {"1", "2"}:
-        print("Cancelled: choose 1 or 2.")
-        return
-    protocol = "openai" if choice == "1" else "anthropic"
-    provider = "custom-openai" if choice == "1" else "custom-anthropic"
+    print("\n\033[1mAdd custom OpenAI-compatible provider\033[0m")
+    print("This version supports the OpenAI Chat Completions protocol for custom endpoints.")
     name = input("Provider name [Custom API]: ").strip() or "Custom API"
-    default_url = "http://localhost:1234/v1" if protocol == "openai" else "https://api.example.com"
-    base_url = input(f"Base URL [{default_url}]: ").strip() or default_url
-    env_default = "CUSTOM_API_KEY"
-    key_env = input(f"Environment variable for API key [{env_default}]: ").strip() or env_default
+    base_url = input("Base URL [http://localhost:1234/v1]: ").strip() or "http://localhost:1234/v1"
+    key_env = input("API key environment variable [CUSTOM_API_KEY]: ").strip() or "CUSTOM_API_KEY"
     model = input("Default model ID (optional): ").strip()
     try:
-        set_provider(config, provider)
+        set_provider(config, "custom-openai")
         set_setting(config, "base_url", base_url)
         set_setting(config, "api_key_env", key_env)
-        set_setting(config, "protocol", protocol)
+        set_setting(config, "protocol", "openai")
         config["custom_provider_name"] = name
         if model:
             config["model"] = model
         _save_and_report(config)
         print(f"Custom provider '{name}' is active.")
-        print(f"Set your API key in the OS environment variable: {key_env}")
+        print(f"Set the API key in the OS environment variable: {key_env}")
     except ValueError as exc:
         print(f"\033[31m{exc}\033[0m")
-
 
 def _settings_menu(config: dict[str, Any]) -> None:
     while True:
@@ -183,6 +177,7 @@ def _settings_menu(config: dict[str, Any]) -> None:
         print("  4. Add custom API provider")
         print("  5. Set request timeout")
         print("  6. View current settings")
+        print("  7. Select workspace folder")
         print("  0. Back to chat")
         choice = input("Settings > ").strip().lower()
         if choice in {"0", "q", "back", "exit"}:
@@ -205,8 +200,17 @@ def _settings_menu(config: dict[str, Any]) -> None:
                     print(f"\033[31m{exc}\033[0m")
         elif choice == "6":
             _show_settings(config)
+        elif choice == "7":
+            value = input(f"Workspace [{config.get('workspace') or Path.cwd()}]: ").strip().strip('"')
+            if value:
+                try:
+                    workspace = resolve_workspace(value, create=True)
+                    config["workspace"] = str(workspace)
+                    _save_and_report(config)
+                except WorkspaceError as exc:
+                    print(f"\033[31m{exc}\033[0m")
         else:
-            print("Choose 0–6.")
+            print("Choose 0–7.")
 
 
 def _plugins_menu(manager: PluginManager) -> None:
@@ -287,6 +291,77 @@ def _make_generation(config: dict[str, Any], kind: str, prompt: str, bundle: Att
     print("Generated code was not executed. Review it before running.")
 
 
+def _set_workspace(config: dict[str, Any], value: str = "") -> Path:
+    raw = value.strip().strip('"') or str(config.get("workspace") or Path.cwd())
+    try:
+        workspace = resolve_workspace(raw, create=True)
+        config["workspace"] = str(workspace)
+        save_config(config)
+        print(f"Workspace: {workspace}")
+        return workspace
+    except WorkspaceError as exc:
+        print(f"Workspace error: {exc}")
+        return Path(config.get("workspace") or Path.cwd()).expanduser().resolve()
+
+
+def _print_sdks() -> None:
+    print("\nDefCode SDK discovery (checks PATH and known environment variables; does not execute tools):")
+    items = discover_sdks()
+    if not items:
+        print("  No common SDKs detected.")
+        return
+    for item in items:
+        print(f"  {item['name']}: {item['path']}")
+
+
+def _check_command(command: str) -> None:
+    decision = assess_command(command)
+    status = "RECOGNIZED" if decision.allowed else "BLOCKED / NOT RUN"
+    print(f"{status}: {decision.reason}")
+    print("DefCode 0.1.5 does not execute arbitrary shell commands.")
+
+
+def _run_agent(config: dict[str, Any], prompt: str, workspace_override: str | None = None) -> int:
+    try:
+        workspace = resolve_workspace(
+            workspace_override or str(config.get("workspace") or Path.cwd()),
+            create=True,
+        )
+        config["workspace"] = str(workspace)
+        save_config(config)
+        context, warnings = format_workspace_context(workspace)
+        for warning in warnings:
+            print(f"Workspace scan: {warning}")
+        system = _system_prompt(
+            None,
+            "AUTONOMOUS PROJECT AUTHORING MODE. Use the detected SDKs and existing workspace files "
+            "to choose the right project structure and dependencies. Create all requested files in a new "
+            "project folder. Do not overwrite existing projects. Do not emit shell commands as executable "
+            "actions. Do not ask for confirmation for ordinary file creation inside the selected workspace. "
+            "Never create credential files, collect secrets, alter files outside the workspace, or request "
+            "sudo/admin privileges. Return only JSON with this schema: "
+            '{"name":"project-name","summary":"description","entrypoint":"relative/path","files":[{"path":"relative/path","content":"complete file text"}]}. '
+            "Paths must be relative; never use .. or absolute paths. Include README and build instructions. "
+            "Generated code is saved but never executed by DefCode.",
+        )
+        user = f"User request:\n{prompt}\n\nWorkspace and SDK inventory:\n{context}"
+        print(f"Workspace: {workspace}")
+        print("Scanning installed SDKs and project files...")
+        bundle = load_attachments([])
+        answer = _request(config, [{"role": "user", "content": user}], bundle, system)
+        payload = parse_generation_response(answer)
+        root, written = write_workspace_project(payload, workspace)
+    except (WorkspaceError, ProviderError, GenerationError, OSError, ValueError) as exc:
+        print(f"Agent could not create the project: {exc}", file=sys.stderr)
+        return 2
+    print(f"\nProject created: {root}")
+    print(f"Files written: {len(written)}")
+    if payload.get("entrypoint"):
+        print(f"Entry point: {payload['entrypoint']}")
+    print("Files were created automatically inside the selected workspace. No generated program or shell command was executed.")
+    return 0
+
+
 def _help() -> None:
     print(
         """
@@ -300,13 +375,19 @@ DefCode commands (all command prefixes work: :, / and !):
   :attach PATH                          Attach file/folder to next prompt
   :create ready DESCRIPTION             Generate a ready-to-run program
   :create project DESCRIPTION           Generate a multi-file project
+  :workspace [PATH]                     Select the working project directory
+  :sdk                                  Detect installed Android/Rust/Java/FFmpeg etc.
+  :agent DESCRIPTION                    Scan workspace + SDKs and create files automatically
+  :cmdcheck COMMAND                     Check whether a system command is blocked
   :clear                                Clear chat history
   :update, /update, !update            Update DefCode from GitHub main
+  :agent, /agent, !agent               Create a project in the selected workspace
   :help                                 Show this help
   :quit                                 Exit DefCode
 
-Providers: Ollama, OpenAI, Claude Platform, GLM/Z.ai, OpenRouter, Kimi/Moonshot,
-OpenAI-compatible local API, custom OpenAI-compatible or Anthropic-compatible API.
+Providers: Ollama, OpenAI/ChatGPT API, Claude Platform, GLM/Z.ai, OpenRouter, Kimi/Moonshot,
+OpenAI-compatible local API and custom OpenAI-compatible API.
+GitHub repository support is provided by the GitHub plugin, not GitHub Models.
 
 Files: source/text, PDF (optional extra), DOCX, PPTX, XLSX and images.
 Video: FFmpeg extracts up to four frames for vision models.
@@ -398,6 +479,17 @@ def _interactive(initial_attachments: list[str] | None = None) -> int:
             plugin_context = manager.load_enabled()
         elif command == "update":
             _run_update()
+        elif command == "sdk":
+            _print_sdks()
+        elif command == "workspace":
+            _set_workspace(config, " ".join(args))
+        elif command == "agent":
+            if not args:
+                print("Usage: :agent DESCRIPTION")
+            else:
+                _run_agent(config, " ".join(args))
+        elif command == "cmdcheck":
+            _check_command(" ".join(args))
         elif command == "provider":
             if args:
                 try:
@@ -451,7 +543,7 @@ def _setup() -> int:
     config = load_config()
     print("Welcome to DefCode setup.")
     _pick_provider(config)
-    if config.get("provider") in {"custom-openai", "custom-anthropic"}:
+    if config.get("provider") == "custom-openai":
         _custom_provider_setup(config)
     _set_model(config)
     _set_mode(config, "Medium")
@@ -477,6 +569,7 @@ def _doctor() -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="defcode", description="DefCode — terminal AI coding assistant")
+    parser.add_argument("-V", "--version", action="version", version=f"DefCode {__version__}")
     sub = parser.add_subparsers(dest="action")
     sub.add_parser("chat", help="interactive mode").add_argument("--attach", action="append", default=[])
     ask = sub.add_parser("ask", help="send one prompt to the active model")
@@ -497,6 +590,13 @@ def build_parser() -> argparse.ArgumentParser:
     plugins = sub.add_parser("plugins", help="manage plugins")
     plugins.add_argument("operation", choices=["list", "install", "enable", "disable"], nargs="?", default="list")
     plugins.add_argument("name_or_path", nargs="?")
+    agent = sub.add_parser("agent", help="scan workspace and create a project automatically")
+    agent.add_argument("prompt")
+    agent.add_argument("--workspace")
+    sub.add_parser("sdk", help="detect installed SDKs without running them")
+    workspace_parser = sub.add_parser("workspace", help="show or select the project workspace")
+    workspace_parser.add_argument("path", nargs="?")
+    sub.add_parser("pluginmenu", help="open the interactive plugin manager")
     sub.add_parser("doctor", help="check environment and configuration")
     sub.add_parser("update", help="update DefCode from the latest GitHub main branch")
     sub.add_parser("version", help="show version")
@@ -512,6 +612,18 @@ def main(argv: list[str] | None = None) -> int:
         return _setup()
     if args.action == "doctor":
         return _doctor()
+    if args.action == "sdk":
+        _print_sdks()
+        return 0
+    if args.action == "workspace":
+        config = load_config()
+        _set_workspace(config, args.path or "")
+        return 0
+    if args.action == "pluginmenu":
+        _plugins_menu(PluginManager(config_dir()))
+        return 0
+    if args.action == "agent":
+        return _run_agent(load_config(), args.prompt, args.workspace)
     if args.action == "update":
         return _run_update()
     if args.action == "version":

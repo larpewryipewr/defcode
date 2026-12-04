@@ -1,0 +1,51 @@
+#!/bin/sh
+# Build and install DefCode Rust Terminal UI on Linux.
+set -eu
+
+REPO="https://github.com/larpewryipewr/defcode.git"
+INSTALL_HOME="\${DEFCODE_HOME:-$HOME/.local/share/defcode}"
+BIN_DIR="\${DEFCODE_BIN_DIR:-$HOME/.local/bin}"
+TEMP_DIR="$(mktemp -d "\${TMPDIR:-/tmp}/defcode-rust.XXXXXX")"
+cleanup() { rm -rf "$TEMP_DIR"; }
+trap cleanup EXIT HUP INT TERM
+
+if ! command -v cargo >/dev/null 2>&1; then
+    printf '%s\n' "Rust/Cargo was not found. Install Rust from https://www.rust-lang.org/tools/install and retry."
+    exit 1
+fi
+
+if [ -f "$(dirname "$0")/rust/Cargo.toml" ]; then
+    SOURCE_DIR="$(CDPATH= cd -- "$(dirname "$0")" && pwd)"
+else
+    if ! command -v git >/dev/null 2>&1; then
+        printf '%s\n' "Git is required to download DefCode source."
+        exit 1
+    fi
+    git clone --depth 1 "$REPO" "$TEMP_DIR/defcode"
+    SOURCE_DIR="$TEMP_DIR/defcode"
+fi
+
+if ! command -v defcode >/dev/null 2>&1 && [ -f "$SOURCE_DIR/install.sh" ]; then
+    printf '%s\n' "DefCode Python engine not detected; installing the engine first..."
+    sh "$SOURCE_DIR/install.sh"
+fi
+
+mkdir -p "$BIN_DIR" "$INSTALL_HOME/rust"
+cargo build --manifest-path "$SOURCE_DIR/rust/Cargo.toml" --release
+
+install -m 755 "$SOURCE_DIR/rust/target/release/defcode-rs" "$INSTALL_HOME/rust/defcode-rs"
+ENGINE="$INSTALL_HOME/venv/bin/defcode"
+cat > "$BIN_DIR/defcode-rs" <<EOF
+#!/bin/sh
+DEFCODE_ENGINE="\${DEFCODE_ENGINE:-$ENGINE}"
+export DEFCODE_ENGINE
+exec "$INSTALL_HOME/rust/defcode-rs" "\$@"
+EOF
+chmod 755 "$BIN_DIR/defcode-rs"
+
+printf '\nDefCode Rust UI 0.1.5 installed: %s\n' "$BIN_DIR/defcode-rs"
+printf '%s\n' "The Python engine is required for model requests."
+case ":$PATH:" in
+    *":$BIN_DIR:"*) ;;
+    *) printf 'Add %s to PATH before running defcode-rs.\n' "$BIN_DIR" ;;
+esac

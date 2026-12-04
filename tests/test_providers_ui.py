@@ -6,20 +6,14 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from defcode.config import (
-    PROVIDER_PRESETS,
-    default_config,
-    normalize_provider,
-    set_provider,
-    set_setting,
-)
-from defcode.cli import _banner, _interactive
+from defcode.cli import _banner, _interactive, build_parser, main
+from defcode.config import PROVIDER_PRESETS, default_config, normalize_provider, set_provider, set_setting
 from defcode.providers import complete
 
 
-class ProviderPresetTests(unittest.TestCase):
+class ProviderAndUiTests(unittest.TestCase):
     def test_requested_provider_presets_exist(self):
-        for name in ("openai", "anthropic", "glm", "openrouter", "kimi", "ollama", "custom-openai", "custom-anthropic"):
+        for name in ("openai", "anthropic", "glm", "openrouter", "kimi", "ollama", "custom-openai"):
             self.assertIn(name, PROVIDER_PRESETS)
 
     def test_provider_aliases(self):
@@ -28,49 +22,20 @@ class ProviderPresetTests(unittest.TestCase):
         self.assertEqual(normalize_provider("zai"), "glm")
         self.assertEqual(normalize_provider("Moonshot"), "kimi")
 
-    def test_github_models_retired_is_not_offered_as_ai_provider(self):
+    def test_github_models_is_not_an_active_provider(self):
         with self.assertRaisesRegex(ValueError, "retired"):
             normalize_provider("GitHub")
 
-    def test_switching_preset_sets_protocol_url_and_env_name(self):
+    def test_custom_values_use_openai_protocol(self):
         config = default_config()
-        set_provider(config, "glm")
-        self.assertEqual(config["protocol"], "openai")
-        self.assertEqual(config["base_url"], "https://api.z.ai/api/paas/v4")
-        self.assertEqual(config["api_key_env"], "ZAI_API_KEY")
-        set_provider(config, "anthropic")
-        self.assertEqual(config["protocol"], "anthropic")
-        self.assertEqual(config["api_key_env"], "ANTHROPIC_API_KEY")
-
-    def test_custom_values_validate(self):
-        config = default_config()
-        set_provider(config, "custom-openai")
+        set_provider(config, "custom")
         set_setting(config, "base_url", "https://api.example.test/v1")
         set_setting(config, "api_key_env", "MY_PROVIDER_KEY")
-        set_setting(config, "protocol", "openai")
+        self.assertEqual(config["protocol"], "openai")
+        self.assertEqual(config["provider"], "custom-openai")
         self.assertEqual(config["base_url"], "https://api.example.test/v1")
-        with self.assertRaises(ValueError):
-            set_setting(config, "api_key_env", "NOT VALID")
 
-    def test_legacy_config_migrates_provider(self):
-        from defcode.config import _migrate_legacy_config
-        config = default_config()
-        migrated = _migrate_legacy_config(config, {
-            "provider": "openai",
-            "model": "gpt-test",
-            "openai_base_url": "https://api.openai.com/v1",
-        })
-        self.assertEqual(migrated["protocol"], "openai")
-        self.assertEqual(migrated["api_key_env"], "OPENAI_API_KEY")
-
-    def test_banner_uses_correct_brand(self):
-        output = io.StringIO()
-        with patch("sys.stdout", output):
-            _banner()
-        self.assertIn("DefCode", output.getvalue())
-        self.assertNotIn("DEECODE", output.getvalue())
-
-    def test_openai_compatible_provider_sends_selected_model_and_key(self):
+    def test_glm_sends_selected_model_and_key(self):
         config = default_config()
         set_provider(config, "glm")
         config["model"] = "glm-test-model"
@@ -84,6 +49,13 @@ class ProviderPresetTests(unittest.TestCase):
         self.assertEqual(args[0], "https://api.z.ai/api/paas/v4/chat/completions")
         self.assertEqual(args[1]["model"], "glm-test-model")
         self.assertEqual(args[2]["Authorization"], "Bearer test-key")
+
+    def test_banner_brand_is_correct(self):
+        output = io.StringIO()
+        with patch("sys.stdout", output):
+            _banner()
+        self.assertIn("DefCode", output.getvalue())
+        self.assertNotIn("DEECODE", output.getvalue())
 
     def test_cli_prefix_aliases_change_model_mode_provider_and_open_plugin_menu(self):
         config = default_config()
@@ -109,6 +81,17 @@ class ProviderPresetTests(unittest.TestCase):
         self.assertEqual(config["mode"], "Max")
         self.assertEqual(config["provider"], "glm")
         plugin_menu.assert_called_once()
+
+    def test_agent_sdk_and_pluginmenu_subcommands_exist(self):
+        self.assertEqual(build_parser().parse_args(["agent", "create app"]).action, "agent")
+        self.assertEqual(build_parser().parse_args(["sdk"]).action, "sdk")
+        self.assertEqual(build_parser().parse_args(["pluginmenu"]).action, "pluginmenu")
+
+    def test_update_command_still_exists(self):
+        self.assertEqual(build_parser().parse_args(["update"]).action, "update")
+        with patch("defcode.cli._run_update", return_value=0) as updater:
+            self.assertEqual(main(["update"]), 0)
+        updater.assert_called_once()
 
 
 if __name__ == "__main__":

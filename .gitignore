@@ -10,3 +10,4 @@ dist/
 .defcode/
 defcode-output/
 .env
+rust/target/
