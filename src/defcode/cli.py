@@ -8,6 +8,7 @@ import platform
 import shlex
 import shutil
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -45,7 +46,7 @@ def _banner() -> None:
 ████████████████████████"""
     print()
     print("\x1b[1;36m" + art + "\x1b[0m")
-    print(f"  DefCode · Terminal AI coding assistant · v{__version__}")
+    print(f"  DefCode Lite · Python AI assistant · v{__version__}")
     print("  Type :help for commands · :settings for setup · :quit to exit")
 
 
@@ -67,9 +68,21 @@ def _prepare_user_text(question: str, bundle: AttachmentBundle) -> str:
 
 def _request(config: dict[str, Any], messages: list[dict[str, str]], bundle: AttachmentBundle, system: str) -> str:
     _warn_bundle(bundle)
-    print("\033[90mDefCode is thinking...\033[0m\n")
-    return complete(config, messages, system, bundle.images)
-
+    print("\033[90mDefCode Lite is thinking...\033[0m\n")
+    started = time.perf_counter()
+    result = complete(config, messages, system, bundle.images, return_metadata=True)
+    elapsed = time.perf_counter() - started
+    if isinstance(result, tuple):
+        answer, usage = result
+    else:
+        answer, usage = result, {}
+    input_chars = len(system) + sum(len(str(item.get("content", ""))) for item in messages)
+    input_tokens = usage.get("input_tokens") or max(1, input_chars // 4)
+    output_tokens = usage.get("output_tokens") or max(1, len(answer) // 4)
+    input_mark = "" if usage.get("input_tokens") is not None else "~"
+    output_mark = "" if usage.get("output_tokens") is not None else "~"
+    print(f"\033[90m[Request stats] {elapsed:.2f}s · input {input_mark}{input_tokens} tokens · output {output_mark}{output_tokens} tokens · total {input_tokens + output_tokens}\033[0m")
+    return answer
 
 def _run_update() -> int:
     try:
@@ -376,7 +389,7 @@ def _run_agent(config: dict[str, Any], prompt: str, workspace_override: str | No
 def _help() -> None:
     print(
         """
-DefCode commands (all command prefixes work: :, / and !):
+DefCode Lite commands (all command prefixes work: :, / and !):
   :settings, /settings, !settings       Open settings menu
   :provider [ID]                        Choose provider
   :model [MODEL_ID]                     Change active model
@@ -419,7 +432,7 @@ def _plugins_command(manager: PluginManager, args: list[str]) -> None:
         return
     action = args[0]
     if action == "install" and len(args) >= 2:
-        print("Install from a local folder only. Review plugin source first.")
+        print("Install .DEF (portable), .PY (Python plugin), or a plugin folder. Review code plugins first.")
         try:
             print(f"Installed plugin: {manager.install(args[1])}")
         except (ValueError, OSError, FileExistsError) as exc:
@@ -564,7 +577,7 @@ def _setup() -> int:
 
 def _doctor() -> int:
     config = load_config()
-    print(f"DefCode {__version__}")
+    print(f"DefCode Lite {__version__}")
     print(f"OS: {platform.platform()}")
     print(f"Python: {platform.python_version()}")
     print(f"Config: {config_dir()}")
@@ -580,7 +593,7 @@ def _doctor() -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="defcode", description="DefCode — terminal AI coding assistant")
-    parser.add_argument("-V", "--version", action="version", version=f"DefCode {__version__}")
+    parser.add_argument("-V", "--version", action="version", version=f"DefCode Lite {__version__}")
     sub = parser.add_subparsers(dest="action")
     sub.add_parser("chat", help="interactive mode").add_argument("--attach", action="append", default=[])
     ask = sub.add_parser("ask", help="send one prompt to the active model")
