@@ -6,10 +6,10 @@ use std::process::Command;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 
-const VERSION: &str = "0.1.8";
+const VERSION: &str = "0.1.9";
 
 #[derive(Clone, Copy, PartialEq)]
-enum Page { Chat, History, Settings }
+enum Page { Chat, History, Plugins, Settings }
 
 #[derive(Clone)]
 struct Message { role: String, text: String }
@@ -263,6 +263,91 @@ impl DefCodeApp {
         ui.label("The API key is never written to config.json. The password field applies it to this running session only.");
     }
 
+
+    fn draw_plugins(&mut self, ui: &mut egui::Ui) {
+        ui.heading("Plugin Manager");
+        ui.label("DefCode plugins: .DEF (portable), .PY (Lite), .RUST (Full)");
+        ui.label("Code plugins run with your user permissions. Review source before enabling or running.");
+        ui.add_space(12.0);
+        if ui.button("＋ Install plugin file").clicked() {
+            if let Some(path) = rfd::FileDialog::new()
+                .add_filter("DefCode plugins", &["def", "DEF", "py", "PY", "rust", "RUST"])
+                .pick_file()
+            {
+                let ext = path.extension().and_then(|v| v.to_str()).unwrap_or("").to_ascii_lowercase();
+                let result = if ext == "def" || ext == "py" {
+                    Command::new(engine_path()).arg("plugins").arg("install").arg(&path).output()
+                } else if ext == "rust" {
+                    let mut command = if cfg!(windows) { Command::new("defcode-rs.exe") } else { Command::new("defcode-rs") };
+                    command.arg("plugins").arg("install").arg(&path).output()
+                } else {
+                    self.status = "Unsupported plugin extension.".into();
+                    return;
+                };
+                match result {
+                    Ok(output) if output.status.success() => {
+                        self.status = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+                    }
+                    Ok(output) => {
+                        let stderr = String::from_utf8_lossy(&output.stderr);
+                        self.status = if stderr.trim().is_empty() { "Plugin installer returned an error.".into() } else { stderr.trim().to_owned() };
+                    }
+                    Err(error) => self.status = format!("Could not start plugin installer: {error}"),
+                }
+            }
+        }
+        ui.add_space(12.0);
+        ui.separator();
+        ui.heading("Installed plugins");
+        let python_dir = config_path().parent().unwrap_or_else(|| std::path::Path::new(".")).join("plugins");
+        let enabled_path = config_path().parent().unwrap_or_else(|| std::path::Path::new(".")).join("enabled-plugins.json");
+        let enabled: Vec<String> = fs::read_to_string(enabled_path).ok()
+            .and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        if let Ok(entries) = fs::read_dir(&python_dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                let is_def = path.is_file() && path.extension().map(|s| s.eq_ignore_ascii_case("def")).unwrap_or(false);
+                let is_py = path.is_dir() && path.join("plugin.json").exists();
+                if !is_def && !is_py { continue; }
+                let name = if is_def { path.file_stem().unwrap_or_default().to_string_lossy().to_string() } else { path.file_name().unwrap_or_default().to_string_lossy().to_string() };
+                let plugin_id = if is_def { format!("{name}.def") } else { name.clone() };
+                let active = enabled.contains(&plugin_id);
+                ui.horizontal(|ui| {
+                    ui.label(if is_def { "DEF" } else { "PY" });
+                    ui.label(egui::RichText::new(&name).strong());
+                    ui.label(if active { "Enabled" } else { "Disabled" });
+                    if ui.small_button(if active { "Disable" } else { "Enable" }).clicked() {
+                        let action = if active { "disable" } else { "enable" };
+                        match Command::new(engine_path()).args(["plugins", action, &plugin_id]).output() {
+                            Ok(output) if output.status.success() => self.status = format!("{name}: {action} requested. Use the CLI to confirm code plugin activation."),
+                            Ok(output) => self.status = String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+                            Err(error) => self.status = format!("Plugin manager error: {error}"),
+                        }
+                    }
+                });
+            }
+        }
+        let rust_dir = if cfg!(windows) {
+            env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(".")).join("DefCode").join("plugins")
+        } else {
+            env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|| env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(".")).join(".local/share")).join("defcode-rust").join("plugins")
+        };
+        if let Ok(entries) = fs::read_dir(rust_dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.extension().map(|s| s.eq_ignore_ascii_case("def") || s.eq_ignore_ascii_case("enabled")).unwrap_or(false) { continue; }
+                if path.is_file() {
+                    ui.horizontal(|ui| {
+                        ui.label("RUST");
+                        ui.label(path.file_name().unwrap_or_default().to_string_lossy().to_string());
+                    });
+                }
+            }
+        }
+        ui.add_space(8.0);
+        ui.label(egui::RichText::new("Portable .DEF plugins can provide system instructions across Lite and Full. .PY code plugins belong to Lite; .RUST source plugins are compiled by the Rust Full client.").weak().small());
+    }
+
     fn draw_chat(&mut self, ui: &mut egui::Ui) {
         let available = ui.available_size();
         ui.vertical_centered(|ui| {
@@ -402,7 +487,7 @@ impl eframe::App for DefCodeApp {
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new("✦").size(23.0).color(egui::Color32::from_rgb(155,140,255)));
                 ui.heading(egui::RichText::new("DefCode").strong().size(21.0));
-                ui.label(egui::RichText::new("AI workspace").weak().small());
+                ui.label(egui::RichText::new("AI workspace · Rust GUI").weak().small());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button(if self.light {"☾"} else {"☀"}).on_hover_text(self.tr("theme")).clicked() { self.light=!self.light; }
                     egui::ComboBox::from_id_salt("language").selected_text(self.lang.to_uppercase()).show_ui(ui, |ui| {
@@ -425,6 +510,7 @@ impl eframe::App for DefCodeApp {
                             for (page, icon, label) in [
                                 (Page::Chat, "✧", self.tr("chat")),
                                 (Page::History, "◷", self.tr("history")),
+                                (Page::Plugins, "⌘", "Plugins"),
                                 (Page::Settings, "⚙", self.tr("settings")),
                             ] {
                                 let active = self.page == page;
@@ -440,6 +526,7 @@ impl eframe::App for DefCodeApp {
             self.draw_aurora(ui);
             match self.page {
                 Page::Chat=>self.draw_chat(ui),
+                Page::Plugins=>self.draw_plugins(ui),
                 Page::History=>{
                     ui.heading(self.tr("history"));
                     egui::ScrollArea::vertical().show(ui, |ui| {
