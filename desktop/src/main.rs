@@ -211,7 +211,7 @@ impl DefCodeApp {
         ui.add_space(12.0);
         ui.label(self.tr("provider"));
         let selected = self.settings.provider.clone();
-        egui::ComboBox::from_id_source("provider_select")
+        egui::ComboBox::from_id_salt("provider_select")
             .selected_text(&selected)
             .show_ui(ui, |ui| {
                 for (id, label) in [
@@ -232,7 +232,7 @@ impl DefCodeApp {
         ui.add(egui::TextEdit::singleline(&mut self.settings.base_url).desired_width(520.0));
         ui.add_space(8.0);
         ui.label("Mode");
-        egui::ComboBox::from_id_source("mode_select").selected_text(&self.settings.mode).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt("mode_select").selected_text(&self.settings.mode).show_ui(ui, |ui| {
             for mode in ["Mini","Small","Medium","Large","Max"] {
                 ui.selectable_value(&mut self.settings.mode, mode.into(), mode);
             }
@@ -274,7 +274,8 @@ impl DefCodeApp {
                 if ui.button("＋  New chat").clicked() { self.messages.clear(); }
                 ui.separator();
                 ui.label(self.tr("history"));
-                for item in self.messages.iter().filter(|m| m.role=="user").rev().take(8).rev() {
+                let recent_user_messages: Vec<_> = self.messages.iter().filter(|m| m.role=="user").rev().take(8).collect();
+                for item in recent_user_messages.into_iter().rev() {
                     let title = if item.text.chars().count()>23 { format!("{}…", item.text.chars().take(22).collect::<String>()) } else { item.text.clone() };
                     ui.label(egui::RichText::new(title).size(12.0));
                 }
@@ -373,7 +374,7 @@ impl eframe::App for DefCodeApp {
                 ui.label(egui::RichText::new(self.tr("welcome")).weak());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button(if self.light {"☾"} else {"☀"}).on_hover_text(self.tr("theme")).clicked() { self.light=!self.light; }
-                    egui::ComboBox::from_id_source("language").selected_text(self.lang.to_uppercase()).show_ui(ui, |ui| {
+                    egui::ComboBox::from_id_salt("language").selected_text(self.lang.to_uppercase()).show_ui(ui, |ui| {
                         for code in ["en","ru","nl","de","es","fr"] { ui.selectable_value(&mut self.lang, code.into(), code.to_uppercase()); }
                     });
                 });
