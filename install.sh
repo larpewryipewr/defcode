@@ -76,7 +76,7 @@ EOF
 chmod 755 "$LAUNCHER"
 
 say ""
-say "DefCode 0.1.5 was installed successfully."
+say "DefCode 0.1.6 was installed successfully."
 say "Engine version:"
 "$VENV_DIR/bin/defcode" --version || true
 say "Launcher: $LAUNCHER"
@@ -86,10 +86,10 @@ case ":$PATH:" in
        say "  export PATH=\"$BIN_DIR:\$PATH\"" ;;
 esac
 say ""
-say "Next steps:"
+case "${LC_ALL:-${LC_MESSAGES:-${LANG:-en}}}" in ru*) say "Следующие шаги:" ;; nl*) say "Volgende stappen:" ;; de*) say "Nächste Schritte:" ;; es*) say "Siguientes pasos:" ;; fr*) say "Étapes suivantes :" ;; *) say "Next steps:" ;; esac
 say "  defcode setup"
 say "  defcode doctor"
 say ""
 say "For video attachments, install FFmpeg separately."
-say "Optional Rust terminal UI: run ./rust.sh (requires Rust/Cargo)."
+say "Optional Rust UI: run ./installrust.sh (requires Git and Rust/Cargo)."
 say "Run 'defcode --help' to see available commands."
