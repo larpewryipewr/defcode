@@ -172,7 +172,22 @@ impl DefCodeApp {
                 Ok(output) => {
                     let stdout = String::from_utf8_lossy(&output.stdout).trim().to_owned();
                     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
-                    if output.status.success() { stdout } else if stderr.is_empty() { stdout } else { format!("API error: {stderr}") }
+                    let stats = stderr.lines().find(|line| line.starts_with("Request stats:")).unwrap_or("").trim();
+                    let notices = stderr.lines()
+                        .filter(|line| !line.starts_with("DefCode Lite is thinking") && !line.starts_with("Request stats:"))
+                        .collect::<Vec<_>>().join("\n");
+                    if output.status.success() {
+                        let mut answer = stdout;
+                        if !notices.is_empty() { answer.push_str("\n\n"); answer.push_str(&notices); }
+                        if !stats.is_empty() { answer.push_str("\n\n⏱ "); answer.push_str(stats); }
+                        answer
+                    } else if !notices.is_empty() {
+                        format!("API error: {notices}")
+                    } else if !stdout.is_empty() {
+                        stdout
+                    } else {
+                        "The request failed without an error message.".into()
+                    }
                 }
                 Err(error) => format!("Could not start the DefCode engine: {error}. Install the Python engine first (install.sh / install.ps1) or set DEFCODE_ENGINE."),
             };

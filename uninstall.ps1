@@ -12,8 +12,18 @@ $StartMenu = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"
 $Desktop = [Environment]::GetFolderPath("Desktop")
 $ConfigDir = Join-Path $env:APPDATA "DefCode"
 
-foreach ($path in @($InstallDir, $ProgramDir)) {
-    if ($path -and (Test-Path $path)) { Remove-Item -LiteralPath $path -Recurse -Force }
+if ($Purge) {
+    foreach ($path in @($InstallDir, $ProgramDir)) {
+        if ($path -and (Test-Path $path)) { Remove-Item -LiteralPath $path -Recurse -Force }
+    }
+} else {
+    # Preserve the Rust plugin directory under LOCALAPPDATA\DefCode\plugins.
+    if (Test-Path $InstallDir) {
+        Get-ChildItem -LiteralPath $InstallDir -Force |
+            Where-Object { $_.Name -ne "plugins" } |
+            Remove-Item -Recurse -Force
+    }
+    if (Test-Path $ProgramDir) { Remove-Item -LiteralPath $ProgramDir -Recurse -Force }
 }
 foreach ($path in @(
     (Join-Path $StartMenu "DefCode.lnk"),
@@ -33,4 +43,4 @@ if ($userPath) {
 }
 if ($Purge -and (Test-Path $ConfigDir)) { Remove-Item -LiteralPath $ConfigDir -Recurse -Force }
 Write-Host "DefCode applications removed." -ForegroundColor Green
-if (-not $Purge) { Write-Host "Settings and plugin configuration were preserved." }
+if (-not $Purge) { Write-Host "Settings and installed Python/Rust plugins were preserved." }

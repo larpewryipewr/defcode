@@ -31,28 +31,33 @@ SYSTEM_PROMPT = (
 )
 
 
-def _banner() -> None:
-    art = """████████████████████████
-████████████████████████
-████████████████████████
-█████  ██████████  ████████
-█████  ██████████  ████████
-█████  ██████████  ████████
-█████  ██████████  ████████
-████████████████████████
-████████████████████████
-████████████████████████
-████████████████████████
-████████████████████████"""
+def _banner(config: dict[str, Any]) -> None:
+    """Render a compact terminal dashboard that adapts to narrow terminals."""
+    columns = shutil.get_terminal_size((82, 24)).columns
+    inner = max(36, min(76, columns - 6))
+    use_color = sys.stdout.isatty() and "NO_COLOR" not in os.environ
+    cyan = "\033[1;36m" if use_color else ""
+    reset = "\033[0m" if use_color else ""
+    rows = [
+        f"✦ DefCode Lite {__version__}",
+        "Python terminal workspace · file-aware AI assistant",
+        f"Provider : {_provider_label(config)}",
+        f"Model    : {config.get('model') or 'not selected'}",
+        f"Mode     : {config.get('mode', 'Medium')}",
+        f"Workspace: {config.get('workspace') or Path.cwd()}",
+        "Commands : :help  :settings  :plugins  :attach PATH  :quit",
+    ]
     print()
-    print("\x1b[1;36m" + art + "\x1b[0m")
-    print(f"  DefCode Lite · Python AI assistant · v{__version__}")
-    print("  Type :help for commands · :settings for setup · :quit to exit")
+    print(f"{cyan}╭{'─' * (inner + 2)}╮{reset}")
+    for row in rows:
+        clipped = row if len(row) <= inner else row[:inner - 1] + "…"
+        print(f"{cyan}│ {clipped:<{inner}} │{reset}")
+    print(f"{cyan}╰{'─' * (inner + 2)}╯{reset}")
 
 
 def _warn_bundle(bundle: AttachmentBundle) -> None:
     for warning in bundle.warnings:
-        print(f"Warning: {warning}")
+        print(f"Warning: {warning}", file=sys.stderr)
 
 
 def _system_prompt(plugin_context: Any, suffix: str = "") -> str:
@@ -68,7 +73,7 @@ def _prepare_user_text(question: str, bundle: AttachmentBundle) -> str:
 
 def _request(config: dict[str, Any], messages: list[dict[str, str]], bundle: AttachmentBundle, system: str) -> str:
     _warn_bundle(bundle)
-    print("\033[90mDefCode Lite is thinking...\033[0m\n")
+    print("DefCode Lite is thinking...\n", file=sys.stderr)
     started = time.perf_counter()
     result = complete(config, messages, system, bundle.images, return_metadata=True)
     elapsed = time.perf_counter() - started
@@ -83,7 +88,7 @@ def _request(config: dict[str, Any], messages: list[dict[str, str]], bundle: Att
     output_tokens = exact_output if exact_output is not None else max(1, len(answer) // 4)
     input_mark = "" if exact_input is not None else "~"
     output_mark = "" if exact_output is not None else "~"
-    print(f"\033[90m[Request stats] {elapsed:.2f}s · input {input_mark}{input_tokens} tokens · output {output_mark}{output_tokens} tokens · total {input_tokens + output_tokens}\033[0m")
+    print(f"Request stats: {elapsed:.2f}s · input {input_mark}{input_tokens} tokens · output {output_mark}{output_tokens} tokens · total {input_tokens + output_tokens}", file=sys.stderr)
     return answer
 
 def _run_update() -> int:
@@ -355,7 +360,7 @@ def _check_command(command: str) -> None:
     decision = assess_command(command)
     status = "RECOGNIZED" if decision.allowed else "BLOCKED / NOT RUN"
     print(f"{status}: {decision.reason}")
-    print("DefCode 0.1.7 does not execute arbitrary shell commands.")
+    print("DefCode Lite 0.1.9 does not execute arbitrary shell commands.")
 
 
 def _run_agent(config: dict[str, Any], prompt: str, workspace_override: str | None = None) -> int:
@@ -426,7 +431,7 @@ Providers: Ollama, OpenAI/ChatGPT API, Claude Platform, GLM/Z.ai, OpenRouter, Ki
 OpenAI-compatible local API and custom OpenAI-compatible API.
 GitHub repository support is provided by the GitHub plugin, not GitHub Models.
 
-Files: source/text, PDF (optional extra), DOCX, PPTX, XLSX and images.
+Files: source/text, PDF (optional extra), DOCX, PPTX, XLSX, ODT, ODP, ODS and images.
 Video: FFmpeg extracts up to four frames for vision models.
 API keys are read from environment variables and are never saved in config.json.
 """
@@ -441,7 +446,7 @@ def _plugins_command(manager: PluginManager, args: list[str]) -> None:
             return
         for plugin in plugins:
             state = "enabled" if plugin["enabled"] else "disabled"
-            print(f"  {plugin['name']} v{plugin['version']} — {state}: {plugin['description']}")
+            print(f"  [{plugin.get('type', 'PY')}] {plugin['name']} v{plugin['version']} — {state}: {plugin['description']}")
         return
     action = args[0]
     if action == "install" and len(args) >= 2:
@@ -482,8 +487,7 @@ def _interactive(initial_attachments: list[str] | None = None) -> int:
     plugin_context = manager.load_enabled()
     history: list[dict[str, str]] = []
     pending_paths = list(initial_attachments or [])
-    _banner()
-    print(f"  {_provider_label(config)}  |  {config.get('model') or 'model not set'}  |  Mode {config.get('mode')}")
+    _banner(config)
     while True:
         try:
             line = input("\n\033[1;32mDefCode › \033[0m").strip()

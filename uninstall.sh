@@ -18,11 +18,13 @@ case "${DEFCODE_HOME:-}" in
   "$HOME_DIR"|"/") echo "Refusing unsafe DEFCODE_HOME path."; exit 1;;
   * ) rm -rf -- "$DEFCODE_HOME";;
 esac
-rm -rf -- "$DATA_HOME/defcode" "$DATA_HOME/defcode-rust"
+rm -rf -- "$DATA_HOME/defcode"
 rm -f -- "$BIN_DIR/defcode" "$BIN_DIR/defcode-rs" "$BIN_DIR/defcode-desktop" "$BIN_DIR/defcode-pet"
 rm -f -- "$HOME_DIR/.local/share/applications/defcode.desktop" "$HOME_DIR/.local/share/applications/defcode-pet.desktop"
 rm -f -- "$HOME_DIR/.local/share/icons/hicolor/scalable/apps/defcode.svg"
-if [ "$PURGE" -eq 1 ]; then rm -rf -- "$CONFIG_HOME/defcode"; fi
+if [ "$PURGE" -eq 1 ]; then
+  rm -rf -- "$CONFIG_HOME/defcode" "$DATA_HOME/defcode-rust"
+fi
 if command -v update-desktop-database >/dev/null 2>&1; then update-desktop-database "$HOME_DIR/.local/share/applications" >/dev/null 2>&1 || true; fi
 echo "DefCode applications removed."
-if [ "$PURGE" -eq 0 ]; then echo "Configuration and installed Python plugins were preserved in $CONFIG_HOME/defcode."; fi
+if [ "$PURGE" -eq 0 ]; then echo "Configuration and installed Python/Rust plugins were preserved. Run with --purge to remove them too."; fi

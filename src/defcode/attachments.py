@@ -162,8 +162,8 @@ def load_attachments(paths: list[str]) -> AttachmentBundle:
                     text = "\n".join(page.extract_text() or "" for page in reader.pages[:80])
                     total_chars = _add_text(bundle, path.name, text, total_chars)
                 except ImportError:
-                    bundle.warnings.append("PDF: установи поддержку командой pip install 'defcode-terminal[pdf]'.")
-            elif suffix in {".docx", ".pptx", ".xlsx"}:
+                    bundle.warnings.append("PDF: установи поддержку командой pip install 'defcode-lite[pdf]'.")
+            elif suffix in {".docx", ".pptx", ".xlsx", ".odt", ".odp", ".ods"}:
                 if size > MAX_TEXT_FILE:
                     bundle.warnings.append(f"Документ {path.name} слишком большой (лимит 1 МБ).")
                     continue
