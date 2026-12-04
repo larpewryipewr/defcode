@@ -76,7 +76,6 @@ EOF
 chmod 755 "$LAUNCHER"
 
 say ""
-say "DefCode 0.1.7 was installed successfully."
 say "Engine version:"
 "$VENV_DIR/bin/defcode" --version || true
 say "Launcher: $LAUNCHER"
