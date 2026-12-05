@@ -23,16 +23,11 @@ You can override engine discovery with `DEFCODE_ENGINE=/path/to/defcode`.
 ## Features
 
 - Native window and GPU-rendered interface; no browser or terminal window is required.
-- Aurora-inspired ambient background, left-side history column, bottom navigation, and prompt composer.
+- Sidebar navigation for chat, history, plugins and settings, plus a model indicator and prompt composer.
 - Dark/light themes; system-language detection for English, Russian, Dutch, German, Spanish and French.
 - Multiple file attachments through native file picker. Text, PDFs, office docs, photos and videos are passed to the existing attachment processor; video frame extraction requires FFmpeg.
 - Provider/model settings are stored in the same DefCode config file as the terminal client.
 - API keys are never written to config.json. Enter a provider key in Settings and save it to the operating system credential store.
-
-## Design references
-
-The interface adapts the visual ideas of Aurora Background, Bottom Nav Bar and AI Prompt Box from 21st.dev to a native Rust/egui implementation. The original components are React/Tailwind-based and are not directly embedded in this native application.
-
 
 ## Install and create launchers
 

@@ -10,6 +10,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from defcode.config import MODE_LIMITS
+from defcode.credentials import saved_key
 
 
 class ProviderError(RuntimeError):
@@ -101,9 +102,6 @@ def _anthropic_messages(messages: list[dict[str, str]], images: list[Any]) -> li
                 content.append({"type": "image", "source": {"type": "base64", "media_type": mime, "data": encoded}})
         result.append({"role": role, "content": content})
     return result
-
-
-from defcode.credentials import saved_key
 
 
 def _api_key(config: dict[str, Any]) -> str:

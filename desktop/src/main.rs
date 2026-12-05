@@ -69,7 +69,7 @@ struct DefCodeApp {
     messages: Vec<Message>,
     input: String,
     attachments: Vec<PathBuf>,
-    session_key: String,
+    key_input: String,
     status: String,
     busy: bool,
     tx: Sender<String>,
@@ -87,7 +87,7 @@ impl DefCodeApp {
             messages: Vec::new(),
             input: String::new(),
             attachments: Vec::new(),
-            session_key: String::new(),
+            key_input: String::new(),
             status: String::new(),
             busy: false,
             tx,
@@ -105,38 +105,38 @@ impl DefCodeApp {
             ("ru","attach")=>"Прикрепить файлы", ("ru","empty")=>"Начните новый диалог с DefCode",
             ("ru","model")=>"Модель", ("ru","provider")=>"Провайдер", ("ru","theme")=>"Тема",
             ("ru","save")=>"Сохранить настройки", ("ru","key")=>"API-ключ",
-            ("ru","key_apply")=>"Применить ключ", ("ru","dark")=>"Тёмная", ("ru","light")=>"Светлая",
+            ("ru","dark")=>"Тёмная", ("ru","light")=>"Светлая",
             ("ru","working")=>"DefCode думает…", ("ru","add_files")=>"Добавить файлы", ("ru","remove")=>"Убрать",
             ("nl","welcome")=>"Welkom bij DefCode", ("nl","chat")=>"Chat", ("nl","history")=>"Geschiedenis",
             ("nl","settings")=>"Instellingen", ("nl","message")=>"Typ een bericht…", ("nl","send")=>"Verzenden",
             ("nl","attach")=>"Bestanden toevoegen", ("nl","empty")=>"Begin een nieuw gesprek met DefCode",
             ("nl","model")=>"Model", ("nl","provider")=>"Provider", ("nl","theme")=>"Thema",
             ("nl","save")=>"Instellingen opslaan", ("nl","key")=>"API-sleutel",
-            ("nl","key_apply")=>"Sleutel toepassen", ("nl","dark")=>"Donker", ("nl","light")=>"Licht",
+            ("nl","dark")=>"Donker", ("nl","light")=>"Licht",
             ("de","welcome")=>"Willkommen bei DefCode", ("de","chat")=>"Chat", ("de","history")=>"Verlauf",
             ("de","settings")=>"Einstellungen", ("de","message")=>"Nachricht eingeben…", ("de","send")=>"Senden",
             ("de","attach")=>"Dateien anhängen", ("de","empty")=>"Beginne einen neuen Dialog mit DefCode",
             ("de","model")=>"Modell", ("de","provider")=>"Anbieter", ("de","theme")=>"Design",
             ("de","save")=>"Einstellungen speichern", ("de","key")=>"API-Schlüssel",
-            ("de","key_apply")=>"Schlüssel anwenden", ("de","dark")=>"Dunkel", ("de","light")=>"Hell",
+            ("de","dark")=>"Dunkel", ("de","light")=>"Hell",
             ("es","welcome")=>"Bienvenido a DefCode", ("es","chat")=>"Chat", ("es","history")=>"Historial",
             ("es","settings")=>"Configuración", ("es","message")=>"Escribe un mensaje…", ("es","send")=>"Enviar",
             ("es","attach")=>"Adjuntar archivos", ("es","empty")=>"Inicia una conversación con DefCode",
             ("es","model")=>"Modelo", ("es","provider")=>"Proveedor", ("es","theme")=>"Tema",
             ("es","save")=>"Guardar configuración", ("es","key")=>"Clave API",
-            ("es","key_apply")=>"Aplicar clave", ("es","dark")=>"Oscuro", ("es","light")=>"Claro",
+            ("es","dark")=>"Oscuro", ("es","light")=>"Claro",
             ("fr","welcome")=>"Bienvenue dans DefCode", ("fr","chat")=>"Chat", ("fr","history")=>"Historique",
             ("fr","settings")=>"Paramètres", ("fr","message")=>"Écrivez un message…", ("fr","send")=>"Envoyer",
             ("fr","attach")=>"Joindre des fichiers", ("fr","empty")=>"Commencez une conversation avec DefCode",
             ("fr","model")=>"Modèle", ("fr","provider")=>"Fournisseur", ("fr","theme")=>"Thème",
             ("fr","save")=>"Enregistrer les paramètres", ("fr","key")=>"Clé API",
-            ("fr","key_apply")=>"Appliquer la clé", ("fr","dark")=>"Sombre", ("fr","light")=>"Clair",
+            ("fr","dark")=>"Sombre", ("fr","light")=>"Clair",
             (_, "welcome")=>"Welcome to DefCode", (_, "chat")=>"Chat", (_, "history")=>"History",
             (_, "settings")=>"Settings", (_, "message")=>"Write a message…", (_, "send")=>"Send",
             (_, "attach")=>"Attach files", (_, "empty")=>"Start a new conversation with DefCode",
             (_, "model")=>"Model", (_, "provider")=>"Provider", (_, "theme")=>"Theme",
             (_, "save")=>"Save settings", (_, "key")=>"API key",
-            (_, "key_apply")=>"Apply key", (_, "dark")=>"Dark", (_, "light")=>"Light",
+            (_, "dark")=>"Dark", (_, "light")=>"Light",
             (_, "working")=>"DefCode is thinking…", (_, "add_files")=>"Add files", (_, "remove")=>"Remove",
             _=>"",
         }
@@ -166,6 +166,7 @@ impl DefCodeApp {
         self.busy = true;
         std::thread::spawn(move || {
             let mut command = Command::new(engine);
+            command.env("PYTHONIOENCODING", "utf-8");
             command.arg("ask").arg(prompt);
             for path in files { command.arg("--attach").arg(path); }
             let result = match command.output() {
@@ -237,7 +238,7 @@ impl DefCodeApp {
                 ] {
                     if ui.selectable_value(&mut self.settings.provider, id.into(), label).changed() {
                         self.settings.set_provider(id);
-                        self.session_key.clear();
+                        self.key_input.clear();
                     }
                 }
             });
@@ -262,17 +263,17 @@ impl DefCodeApp {
         });
         ui.add_space(12.0);
         ui.label(format!("{} · {}", self.tr("key"), self.settings.api_key_env));
-        ui.add(egui::TextEdit::singleline(&mut self.session_key).password(true).desired_width(430.0).hint_text("sk-…"));
-        if ui.button(self.tr("save")).clicked() && self.save_settings() && !self.session_key.is_empty() {
+        ui.add(egui::TextEdit::singleline(&mut self.key_input).password(true).desired_width(430.0).hint_text("sk-…"));
+        if ui.button(self.tr("save")).clicked() && self.save_settings() && !self.key_input.is_empty() {
             let result = (|| -> std::io::Result<_> {
                 let mut child = Command::new(engine_path()).args(["key", "--stdin"])
                     .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
-                child.stdin.take().unwrap().write_all(self.session_key.as_bytes())?;
+                child.stdin.take().unwrap().write_all(self.key_input.as_bytes())?;
                 child.wait_with_output()
             })();
             match result {
                 Ok(output) if output.status.success() => {
-                    self.session_key.clear();
+                    self.key_input.clear();
                     self.status = "Settings and API key saved.".into();
                 }
                 Ok(output) => self.status = String::from_utf8_lossy(&output.stderr).trim().to_owned(),

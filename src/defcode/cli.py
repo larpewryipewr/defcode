@@ -518,6 +518,9 @@ def _attachment_paths(raw):
 
 
 def _interactive(initial_attachments: list[str] | None = None) -> int:
+    # Windows consoles support Unicode, while a redirected stream may use an ANSI code page.
+    if os.name == "nt" and not sys.stdout.isatty() and hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     config = load_config()
     manager = PluginManager(config_dir())
     plugin_context = manager.load_enabled()
