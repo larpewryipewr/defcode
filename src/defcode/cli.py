@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import getpass
+import warnings
 import os
 import platform
 import shlex
@@ -13,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from defcode import __version__
+from defcode.credentials import store_key, saved_key
 from defcode.attachments import AttachmentBundle, load_attachments
 from defcode.config import MODE_LIMITS, PROVIDER_PRESETS, config_dir, load_config, save_config, set_provider, set_setting
 from defcode.generation import GenerationError, parse_generation_response, write_generation
@@ -414,7 +417,9 @@ DefCode Lite commands (all command prefixes work: :, / and !):
   :mode [Mini|Small|Medium|Large|Max]   Change response mode
   :pluginmenu, /pluginmenu, !pluginmenu Open plugin manager
   :plugins                              List installed plugins
-  :attach PATH                          Attach file/folder to next prompt
+  :attach [PATH ...]                    Queue files for the next prompt
+  :clear-attachments                    Empty the attachment queue
+  :key                                  Save the provider API key
   :create ready DESCRIPTION             Generate a ready-to-run program
   :create project DESCRIPTION           Generate a multi-file project
   :workspace [PATH]                     Select the working project directory
@@ -481,6 +486,37 @@ def _plugins_command(manager: PluginManager, args: list[str]) -> None:
     print("Usage: :plugins [list|install FILE_OR_FOLDER|enable NAME|disable NAME|uninstall NAME]")
 
 
+def _save_key(config, from_pipe=False):
+    try:
+        if from_pipe:
+            secret = sys.stdin.buffer.read().decode("utf-8")
+        else:
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", getpass.GetPassWarning)
+                secret = getpass.getpass("API key: ")
+        store_key(config, secret)
+    except (ValueError, EOFError, KeyboardInterrupt, getpass.GetPassWarning) as exc:
+        print(f"Key was not saved. {exc}", file=sys.stderr)
+        return 1
+    print("API key saved.")
+    return 0
+
+
+def _attachment_paths(raw):
+    raw = raw.strip()
+    if not raw:
+        return []
+    # Keep an existing unquoted path with spaces as one attachment.
+    if Path(raw).expanduser().exists():
+        return [raw]
+    lexer = shlex.shlex(raw, posix=True)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    if os.name == "nt":
+        lexer.escape = ""
+    return list(lexer)
+
+
 def _interactive(initial_attachments: list[str] | None = None) -> int:
     config = load_config()
     manager = PluginManager(config_dir())
@@ -512,8 +548,15 @@ def _interactive(initial_attachments: list[str] | None = None) -> int:
             continue
 
         try:
-            parts = shlex.split(line[1:])
-        except ValueError as exc:
+            command_line = line[1:].split(maxsplit=1)
+            if command_line and command_line[0].lower() == "attach":
+                raw = command_line[1] if len(command_line) > 1 else input("File paths: ")
+                parts = ["attach", *_attachment_paths(raw)]
+            else:
+                parts = shlex.split(line[1:])
+        except (EOFError, KeyboardInterrupt):
+            continue
+        except (ValueError, OSError) as exc:
             print(f"Command parse error: {exc}")
             continue
         if not parts:
@@ -557,11 +600,20 @@ def _interactive(initial_attachments: list[str] | None = None) -> int:
         elif command in {"pluginmenu", "plugins-menu"}:
             _plugins_menu(manager)
             plugin_context = manager.load_enabled()
+        elif command == "key":
+            _save_key(config)
+        elif command == "clear-attachments":
+            pending_paths.clear()
+            print("Attachments cleared.")
         elif command == "attach":
             if not args:
                 print("Usage: :attach PATH")
             else:
-                pending_paths.extend(args)
+                for path in args:
+                    if Path(path).expanduser().exists():
+                        pending_paths.append(path)
+                    else:
+                        print(f"Missing attachment: {path}")
                 print(f"Attachment queued. Paths waiting: {len(pending_paths)}")
         elif command == "clear":
             history.clear()
@@ -612,7 +664,7 @@ def _doctor() -> int:
     print(f"Mode: {config.get('mode')}")
     print(f"API key env: {config.get('api_key_env') or 'not required'}")
     key_env = str(config.get("api_key_env", ""))
-    print(f"API key set: {'yes' if key_env and os.environ.get(key_env) else 'no / not required'}")
+    print(f"API key set: {'yes' if key_env and (os.environ.get(key_env) or saved_key(config)) else 'no / not required'}")
     print(f"FFmpeg: {shutil.which('ffmpeg') or 'not found (needed for video)'}")
     return 0
 
@@ -636,6 +688,8 @@ def build_parser() -> argparse.ArgumentParser:
     config_parser.add_argument("operation", choices=["show", "set"], nargs="?", default="show")
     config_parser.add_argument("key", nargs="?")
     config_parser.add_argument("value", nargs="?")
+    key = sub.add_parser("key", help="save the current provider API key")
+    key.add_argument("--stdin", action="store_true", help="read a UTF-8 secret from standard input")
     sub.add_parser("setup", help="interactive first-run setup")
     plugins = sub.add_parser("plugins", help="manage plugins")
     plugins.add_argument("operation", choices=["list", "install", "enable", "disable", "uninstall"], nargs="?", default="list")
@@ -658,6 +712,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.action in {None, "chat"}:
         return _interactive(getattr(args, "attach", []))
+    if args.action == "key":
+        return _save_key(load_config(), args.stdin)
     if args.action == "setup":
         return _setup()
     if args.action == "doctor":

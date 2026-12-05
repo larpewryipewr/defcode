@@ -210,7 +210,9 @@ $env:OPENROUTER_API_KEY = "your-key"
 export OPENROUTER_API_KEY="your-key"
 ~~~
 
-DefCode stores the environment variable name, never the secret value.
+Run `:key` inside Lite or Full, or enter the key in GUI Settings and click Save settings. DefCode stores it in Windows Credential Manager, macOS Keychain or the Linux Secret Service. On Linux, unlock a Secret Service wallet first. Saved keys are scoped to the provider and endpoint. Environment variables take precedence.
+
+In either terminal, use `:attach "notes from today.md" src/main.rs` to queue several files for your next prompt. Entering `:attach` alone prompts for paths. Use `:clear-attachments` to empty the queue.
 
 ## Terminal commands
 
@@ -266,7 +268,7 @@ Use :cmdcheck to see how a proposed command is classified. Do not put credential
 
 ## Rust terminal UI
 
-The Rust frontend provides a native Rust terminal prompt, a left history column, a right chat/welcome panel, dark/light color themes and safe argument-vector delegation to the DefCode Python engine. Its startup banner uses a compact ASCII face inspired by the supplied logo. The Python engine still performs AI requests, file generation and provider handling; the Rust binary is the terminal UI/launcher, not a fully independent rewrite of the AI backend.
+The Rust frontend provides a native Rust terminal prompt, a scrollable terminal transcript, a :history command, dark/light color themes and safe argument-vector delegation to the DefCode Python engine. The Python engine still performs AI requests, file generation and provider handling; the Rust binary is the terminal UI/launcher, not a fully independent rewrite of the AI backend.
 
 ### Linux
 
@@ -357,7 +359,7 @@ Python CI runs on Windows, Linux and macOS. Rust UI builds run on Windows and Ub
 
 ## Security notes
 
-- API key values come from environment variables, not config.json.
+- API keys come from environment variables or the operating system credential store.
 - Workspace scans skip common credential files and dependency/build directories.
 - Generated paths are relative and checked against traversal.
 - Generated files are never executed automatically.
@@ -366,7 +368,7 @@ Python CI runs on Windows, Linux and macOS. Rust UI builds run on Windows and Ub
 
 ## Native desktop application (Rust)
 
-The repository now includes a separate, windowed Rust application. It is not the terminal interface and does not open a terminal window. The desktop UI is implemented with eframe/egui and has an Aurora-inspired backdrop, a left history column, bottom navigation and an AI prompt composer.
+The repository now includes a separate, windowed Rust application. It is not the terminal interface and does not open a terminal window. The desktop UI is implemented with eframe/egui and has sidebar navigation for Chat, History, Plugins and Settings, a model indicator and a prompt composer.
 
 ### Build on Linux or Windows
 
@@ -376,10 +378,6 @@ cargo build --release --manifest-path desktop/Cargo.toml
 
 The binary is `desktop/target/release/defcode-desktop` on Linux and `desktop/target/release/defcode-desktop.exe` on Windows. The GitHub Actions workflow named **Desktop builds** also creates downloadable binaries for both systems.
 
-The GUI reuses the configured DefCode engine for AI requests and the same provider/model configuration as the terminal client. It launches the engine with argument arrays rather than a shell. Use `DEFCODE_ENGINE` to point to a non-standard engine executable. API keys entered in the GUI are held for that app session only; they are not saved to `config.json`.
+The GUI reuses the configured DefCode engine for AI requests and the same provider/model configuration as the terminal client. It launches the engine with argument arrays rather than a shell. Use `DEFCODE_ENGINE` to point to a non-standard engine executable. GUI Settings saves keys in the operating system credential store.
 
 The native file picker supports multiple files. Existing DefCode attachment processing handles supported text and office files, PDFs, photos and videos; video-frame extraction requires FFmpeg. Image understanding depends on the selected provider/model supporting image input.
-
-### 21st.dev-inspired layout
-
-The GUI adapts the design ideas of [Aurora Background](https://21st.dev/@manuarora700/components/aurora-background), [Bottom Nav Bar](https://21st.dev/@arunachalam/components/bottom-nav-bar) and [AI Prompt Box](https://21st.dev/@jahed/components/ai-prompt-box) to a native Rust/egui application. These linked components are React/Tailwind components, so their web source is not embedded in the Rust application.

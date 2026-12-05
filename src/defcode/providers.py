@@ -103,6 +103,9 @@ def _anthropic_messages(messages: list[dict[str, str]], images: list[Any]) -> li
     return result
 
 
+from defcode.credentials import saved_key
+
+
 def _api_key(config: dict[str, Any]) -> str:
     env_name = str(config.get("api_key_env", "")).strip()
     if not env_name:
@@ -117,12 +120,14 @@ def _api_key(config: dict[str, Any]) -> str:
             value = os.environ.get(fallback, "")
             if value:
                 break
+    if not value:
+        value = saved_key(config)
     if not value and str(config.get("provider", "")) in {"openai-compatible", "custom-openai", "custom-anthropic"}:
         return ""
     if not value:
         alternatives = fallback_names.get(env_name, ())
         suffix = " or " + " or ".join(alternatives) if alternatives else ""
-        raise ProviderError(f"API key is not configured. Set {env_name}{suffix} in the environment.")
+        raise ProviderError(f"API key is not configured. Set {env_name}{suffix} in the environment or save it with :key.")
     return value
 
 
@@ -139,7 +144,7 @@ def complete(config: dict[str, Any], messages: list[dict[str, str]], system_prom
 
     if protocol == "ollama":
         key_env = str(config.get("api_key_env", "")).strip()
-        key = os.environ.get(key_env, "") if key_env else ""
+        key = (os.environ.get(key_env) or saved_key(config)) if key_env else ""
         headers = {"Content-Type": "application/json"}
         if key:
             headers["Authorization"] = f"Bearer {key}"

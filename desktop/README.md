@@ -27,7 +27,7 @@ You can override engine discovery with `DEFCODE_ENGINE=/path/to/defcode`.
 - Dark/light themes; system-language detection for English, Russian, Dutch, German, Spanish and French.
 - Multiple file attachments through native file picker. Text, PDFs, office docs, photos and videos are passed to the existing attachment processor; video frame extraction requires FFmpeg.
 - Provider/model settings are stored in the same DefCode config file as the terminal client.
-- API keys are never written to config.json. The password field in Settings applies a key to the current GUI session only; for persistence, configure the provider's environment variable in your OS user environment.
+- API keys are never written to config.json. Enter a provider key in Settings and save it to the operating system credential store.
 
 ## Design references
 
