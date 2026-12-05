@@ -1,0 +1,158 @@
+#!/bin/sh
+# DefCode release installer for Linux and macOS.
+#
+#   curl -fsSL https://raw.githubusercontent.com/larpewryipewr/defcode/main/get-defcode.sh | sh -s -- gui
+#
+# Usage: get-defcode.sh [gui|full|lite] [--appimage] [--version X.Y.Z]
+#   gui   DefCode GUI  (native desktop app)
+#   full  DefCode Full (Rust terminal client, command: defcode-rs)
+#   lite  DefCode Lite (Python engine, command: defcode)
+#
+# Linux: installs the .deb (Debian/Ubuntu) or .rpm (Fedora/RHEL/openSUSE) package; on any other
+#        distribution, or with --appimage, installs the .AppImage into ~/.local/bin.
+# macOS: GUI installs the .pkg; Full/Lite install the binary into /usr/local/bin (or ~/.local/bin).
+# Environment: DEFCODE_VERSION, DEFCODE_BIN_DIR (AppImage / macOS binary directory).
+set -eu
+
+REPO="larpewryipewr/defcode"
+EDITION=""
+FORCE_APPIMAGE=0
+VERSION="${DEFCODE_VERSION:-}"
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        gui|full|lite) EDITION="$1" ;;
+        --appimage) FORCE_APPIMAGE=1 ;;
+        --version) shift; [ $# -gt 0 ] || die "--version needs a value"; VERSION="$1" ;;
+        -h|--help) sed -n '2,15p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) die "unknown argument: $1 (use gui, full or lite)" ;;
+    esac
+    shift
+done
+
+if [ -z "$EDITION" ]; then
+    if [ -r /dev/tty ]; then
+        say "Which DefCode edition do you want to install?"
+        say "  1) GUI   - native desktop app"
+        say "  2) Full  - Rust terminal client"
+        say "  3) Lite  - Python engine / CLI"
+        printf 'Choose 1-3 [3]: ' > /dev/tty
+        read -r CHOICE < /dev/tty || CHOICE=""
+        case "$CHOICE" in 1) EDITION=gui ;; 2) EDITION=full ;; *) EDITION=lite ;; esac
+    else
+        EDITION=lite
+    fi
+fi
+
+command -v curl >/dev/null 2>&1 || die "curl is required"
+
+case "$EDITION" in
+    gui)  LABEL=GUI;  TAG_RE='^v[0-9][0-9.]*-gui$';  TAG_SUFFIX="-gui";  CMD=defcode-desktop ;;
+    full) LABEL=Full; TAG_RE='^v[0-9][0-9.]*-rust$'; TAG_SUFFIX="-rust"; CMD=defcode-rs ;;
+    lite) LABEL=Lite; TAG_RE='^v[0-9][0-9.]*$';      TAG_SUFFIX="";      CMD=defcode ;;
+esac
+
+# --- find the release ------------------------------------------------------------------------
+if [ -n "$VERSION" ]; then
+    VERSION="${VERSION#v}"
+else
+    VERSION="$(curl -fsSL "https://api.github.com/repos/$REPO/releases?per_page=50" \
+        | grep -o '"tag_name": *"[^"]*"' | sed 's/.*: *"\(.*\)"/\1/' \
+        | grep -E "$TAG_RE" | head -n 1 | sed 's/^v//; s/-gui$//; s/-rust$//')" || true
+    [ -n "$VERSION" ] || die "could not find a published DefCode $LABEL release"
+fi
+TAG="v$VERSION$TAG_SUFFIX"
+BASE_URL="https://github.com/$REPO/releases/download/$TAG"
+say "Installing DefCode $LABEL $VERSION ($TAG)"
+
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/defcode-get.XXXXXX")"
+trap 'rm -rf "$TMP"' EXIT HUP INT TERM
+
+fetch() { # $1 = asset name -> $TMP/$1
+    say "Downloading $1 ..."
+    curl -fL --progress-bar -o "$TMP/$1" "$BASE_URL/$1" || die "download failed: $BASE_URL/$1"
+}
+
+run_root() {
+    if [ "$(id -u)" -eq 0 ]; then "$@"
+    elif command -v sudo >/dev/null 2>&1; then sudo "$@"
+    else die "root privileges are required: re-run as root or install sudo (or use --appimage)"
+    fi
+}
+
+bin_dir() {
+    if [ -n "${DEFCODE_BIN_DIR:-}" ]; then printf '%s' "$DEFCODE_BIN_DIR"; else printf '%s' "$HOME/.local/bin"; fi
+}
+
+install_appimage() {
+    ASSET="DefCode-$LABEL-$VERSION-x86_64.AppImage"
+    fetch "$ASSET"
+    DEST="$(bin_dir)"
+    mkdir -p "$DEST"
+    install -m 755 "$TMP/$ASSET" "$DEST/$CMD"
+    say "Installed AppImage as $DEST/$CMD"
+    case ":$PATH:" in *":$DEST:"*) ;; *) say "Add $DEST to your PATH to run '$CMD' from anywhere." ;; esac
+    say "If it fails to start, install FUSE 2 (libfuse2) or run: APPIMAGE_EXTRACT_AND_RUN=1 $CMD"
+}
+
+OS="$(uname -s)"
+ARCH="$(uname -m)"
+
+case "$OS" in
+Linux)
+    case "$ARCH" in x86_64|amd64) ;; *) die "no prebuilt Linux package for $ARCH (x86_64 only)" ;; esac
+    if [ "$FORCE_APPIMAGE" -eq 1 ]; then
+        install_appimage
+    elif command -v apt-get >/dev/null 2>&1 && command -v dpkg >/dev/null 2>&1; then
+        ASSET="DefCode-$LABEL-$VERSION-amd64.deb"
+        fetch "$ASSET"
+        chmod 644 "$TMP/$ASSET"
+        run_root apt-get install -y "$TMP/$ASSET"
+    elif command -v dnf >/dev/null 2>&1; then
+        ASSET="DefCode-$LABEL-$VERSION-x86_64.rpm"
+        fetch "$ASSET"
+        run_root dnf install -y "$TMP/$ASSET"
+    elif command -v zypper >/dev/null 2>&1; then
+        ASSET="DefCode-$LABEL-$VERSION-x86_64.rpm"
+        fetch "$ASSET"
+        run_root zypper --non-interactive --no-gpg-checks install --allow-unsigned-rpm "$TMP/$ASSET"
+    elif command -v yum >/dev/null 2>&1; then
+        ASSET="DefCode-$LABEL-$VERSION-x86_64.rpm"
+        fetch "$ASSET"
+        run_root yum install -y "$TMP/$ASSET"
+    else
+        say "No supported package manager found; using the AppImage instead."
+        install_appimage
+    fi
+    ;;
+Darwin)
+    if [ "$EDITION" = "gui" ]; then
+        ASSET="DefCode-GUI-$VERSION.pkg"
+        fetch "$ASSET"
+        run_root installer -pkg "$TMP/$ASSET" -target /
+        say "Installed defcode-desktop and defcode-pet into /usr/local/bin."
+    else
+        ASSET="DefCode-$LABEL-macOS"
+        fetch "$ASSET"
+        chmod 755 "$TMP/$ASSET"
+        DEST="${DEFCODE_BIN_DIR:-/usr/local/bin}"
+        mkdir -p "$DEST" 2>/dev/null || true
+        if [ -w "$DEST" ]; then install -m 755 "$TMP/$ASSET" "$DEST/$CMD"
+        elif [ -z "${DEFCODE_BIN_DIR:-}" ] && command -v sudo >/dev/null 2>&1; then
+            sudo mkdir -p "$DEST"; sudo install -m 755 "$TMP/$ASSET" "$DEST/$CMD"
+        else
+            DEST="$(bin_dir)"; mkdir -p "$DEST"; install -m 755 "$TMP/$ASSET" "$DEST/$CMD"
+        fi
+        say "Installed $DEST/$CMD"
+    fi
+    ;;
+*) die "unsupported system: $OS (on Windows use get-defcode.ps1 or get-defcode.bat)" ;;
+esac
+
+say "Done. DefCode $LABEL $VERSION is installed (command: $CMD)."
+if [ "$EDITION" != "lite" ]; then
+    say "Note: DefCode $LABEL uses the DefCode Lite engine for AI requests. Install it with: get-defcode.sh lite"
+fi

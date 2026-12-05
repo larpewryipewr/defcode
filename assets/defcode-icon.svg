@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="DefCode icon">
+<rect width="256" height="256" rx="48" fill="#050505"/>
+<g transform="translate(14 42) scale(0.95)" fill="#fff">
+<rect x="0" y="92" width="104" height="104" rx="2"/><rect x="24" y="120" width="12" height="30" fill="#050505"/><rect x="68" y="120" width="12" height="30" fill="#050505"/>
+<g transform="translate(120 -2) rotate(-8)"><rect width="54" height="54" fill="#050505" stroke="#fff" stroke-width="8"/><rect x="14" y="15" width="7" height="20"/><rect x="34" y="15" width="7" height="20"/></g>
+<g transform="translate(172 -30) rotate(7)"><rect width="54" height="54" fill="#fff"/><rect x="14" y="15" width="7" height="20" fill="#050505"/><rect x="34" y="15" width="7" height="20" fill="#050505"/></g>
+</g>
+</svg>

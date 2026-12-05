@@ -38,7 +38,9 @@ jobs:
           elif [ "$RUNNER_OS" = "macOS" ]; then
             cp dist/DefCode-Lite release/DefCode-Lite-macOS
           else
-            cp dist/DefCode-Lite release/DefCode-Lite-Linux
+            sudo apt-get update
+            sudo apt-get install -y rpm squashfs-tools cpio
+            bash scripts/package-linux.sh lite 0.1.9 release dist/DefCode-Lite
           fi
       - uses: actions/upload-artifact@v4
         with:
@@ -81,21 +83,16 @@ jobs:
       - name: Build DefCode Full
         run: cargo build --release
         working-directory: rust
-      - name: Build Debian and RPM packages
+      - name: Build .deb, .rpm and .AppImage packages
         if: runner.os == 'Linux'
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y zstd
-          cargo install cargo-deb --locked
-          cargo install cargo-generate-rpm --locked
-          cargo deb
-          cargo generate-rpm
-          mkdir -p release
-          cp target/debian/*.deb release/
-          cp target/generate-rpm/*.rpm release/
+          sudo apt-get install -y rpm squashfs-tools cpio zstd
+          mkdir -p rust/release
+          bash scripts/package-linux.sh full 0.1.9 rust/release rust/target/release/defcode-rs
           mkdir -p archroot/usr/bin
-          install -m 755 target/release/defcode-rs archroot/usr/bin/defcode-rs
+          install -m 755 rust/target/release/defcode-rs archroot/usr/bin/defcode-rs
           cat > archroot/.PKGINFO <<'EOF'
           pkgname = defcode-full
           pkgbase = defcode-full
@@ -111,8 +108,7 @@ jobs:
           depend = gcc-libs
           depend = python
           EOF
-          tar --zstd -C archroot -cf release/defcode-full-0.1.9-1-x86_64.pkg.tar.zst .PKGINFO usr
-        working-directory: rust
+          tar --zstd -C archroot -cf rust/release/defcode-full-0.1.9-1-x86_64.pkg.tar.zst .PKGINFO usr
       - name: Collect binary
         shell: bash
         run: |
@@ -121,8 +117,6 @@ jobs:
             cp target/release/defcode-rs.exe release/DefCode-Full-Windows.exe
           elif [ "$RUNNER_OS" = "macOS" ]; then
             cp target/release/defcode-rs release/DefCode-Full-macOS
-          else
-            cp target/release/defcode-rs release/DefCode-Full-Linux
           fi
         working-directory: rust
       - uses: actions/upload-artifact@v4
@@ -184,11 +178,14 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then
             cp desktop/target/release/defcode-desktop.exe release/DefCode-GUI-Windows.exe
             cp desktop/target/release/defcode-pet.exe release/DefCode-Pet-Windows.exe
+          elif [ "$RUNNER_OS" = "macOS" ]; then
+            cp desktop/target/release/defcode-desktop release/DefCode-GUI-macOS
+            cp desktop/target/release/defcode-pet release/DefCode-Pet-macOS
+            cp DefCode-GUI-0.1.9.pkg release/
           else
-            cp desktop/target/release/defcode-desktop release/DefCode-GUI-$RUNNER_OS
-            cp desktop/target/release/defcode-pet release/DefCode-Pet-$RUNNER_OS
+            sudo apt-get install -y rpm squashfs-tools cpio
+            bash scripts/package-linux.sh gui 0.1.9 release desktop/target/release/defcode-desktop desktop/target/release/defcode-pet
           fi
-          if [ "$RUNNER_OS" = "macOS" ]; then cp DefCode-GUI-0.1.9.pkg release/; fi
       - uses: actions/upload-artifact@v4
         with:
           name: gui-${{ matrix.os }}
