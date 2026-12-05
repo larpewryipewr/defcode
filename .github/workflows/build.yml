@@ -26,7 +26,15 @@ jobs:
       - run: python -m pip install --upgrade pip pyinstaller
       - run: python -m pip install .
       - run: pyinstaller --onefile --name defcode scripts/defcode_entry.py
+      - name: Package Lite for Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm squashfs-tools cpio
+          bash scripts/package-linux.sh lite 0.1.9 packages dist/defcode
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: dist/defcode*
+          path: |
+            dist/defcode*
+            packages/*

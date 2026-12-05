@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Proprietary - see repository terms" }
 authors = [{ name = "DefCode contributors" }]
-dependencies = []
+dependencies = ["keyring>=25,<26"]
 
 [project.optional-dependencies]
 pdf = ["pypdf>=5"]

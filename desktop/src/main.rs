@@ -69,7 +69,7 @@ struct DefCodeApp {
     messages: Vec<Message>,
     input: String,
     attachments: Vec<PathBuf>,
-    session_key: String,
+    key_input: String,
     status: String,
     busy: bool,
     tx: Sender<String>,
@@ -87,7 +87,7 @@ impl DefCodeApp {
             messages: Vec::new(),
             input: String::new(),
             attachments: Vec::new(),
-            session_key: String::new(),
+            key_input: String::new(),
             status: String::new(),
             busy: false,
             tx,
@@ -104,39 +104,39 @@ impl DefCodeApp {
             ("ru","settings")=>"Настройки", ("ru","message")=>"Напишите сообщение…", ("ru","send")=>"Отправить",
             ("ru","attach")=>"Прикрепить файлы", ("ru","empty")=>"Начните новый диалог с DefCode",
             ("ru","model")=>"Модель", ("ru","provider")=>"Провайдер", ("ru","theme")=>"Тема",
-            ("ru","save")=>"Сохранить настройки", ("ru","key")=>"API-ключ (только на время сессии)",
-            ("ru","key_apply")=>"Применить ключ", ("ru","dark")=>"Тёмная", ("ru","light")=>"Светлая",
+            ("ru","save")=>"Сохранить настройки", ("ru","key")=>"API-ключ",
+            ("ru","dark")=>"Тёмная", ("ru","light")=>"Светлая",
             ("ru","working")=>"DefCode думает…", ("ru","add_files")=>"Добавить файлы", ("ru","remove")=>"Убрать",
             ("nl","welcome")=>"Welkom bij DefCode", ("nl","chat")=>"Chat", ("nl","history")=>"Geschiedenis",
             ("nl","settings")=>"Instellingen", ("nl","message")=>"Typ een bericht…", ("nl","send")=>"Verzenden",
             ("nl","attach")=>"Bestanden toevoegen", ("nl","empty")=>"Begin een nieuw gesprek met DefCode",
             ("nl","model")=>"Model", ("nl","provider")=>"Provider", ("nl","theme")=>"Thema",
-            ("nl","save")=>"Instellingen opslaan", ("nl","key")=>"API-sleutel (alleen deze sessie)",
-            ("nl","key_apply")=>"Sleutel toepassen", ("nl","dark")=>"Donker", ("nl","light")=>"Licht",
+            ("nl","save")=>"Instellingen opslaan", ("nl","key")=>"API-sleutel",
+            ("nl","dark")=>"Donker", ("nl","light")=>"Licht",
             ("de","welcome")=>"Willkommen bei DefCode", ("de","chat")=>"Chat", ("de","history")=>"Verlauf",
             ("de","settings")=>"Einstellungen", ("de","message")=>"Nachricht eingeben…", ("de","send")=>"Senden",
             ("de","attach")=>"Dateien anhängen", ("de","empty")=>"Beginne einen neuen Dialog mit DefCode",
             ("de","model")=>"Modell", ("de","provider")=>"Anbieter", ("de","theme")=>"Design",
-            ("de","save")=>"Einstellungen speichern", ("de","key")=>"API-Schlüssel (nur diese Sitzung)",
-            ("de","key_apply")=>"Schlüssel anwenden", ("de","dark")=>"Dunkel", ("de","light")=>"Hell",
+            ("de","save")=>"Einstellungen speichern", ("de","key")=>"API-Schlüssel",
+            ("de","dark")=>"Dunkel", ("de","light")=>"Hell",
             ("es","welcome")=>"Bienvenido a DefCode", ("es","chat")=>"Chat", ("es","history")=>"Historial",
             ("es","settings")=>"Configuración", ("es","message")=>"Escribe un mensaje…", ("es","send")=>"Enviar",
             ("es","attach")=>"Adjuntar archivos", ("es","empty")=>"Inicia una conversación con DefCode",
             ("es","model")=>"Modelo", ("es","provider")=>"Proveedor", ("es","theme")=>"Tema",
-            ("es","save")=>"Guardar configuración", ("es","key")=>"Clave API (solo esta sesión)",
-            ("es","key_apply")=>"Aplicar clave", ("es","dark")=>"Oscuro", ("es","light")=>"Claro",
+            ("es","save")=>"Guardar configuración", ("es","key")=>"Clave API",
+            ("es","dark")=>"Oscuro", ("es","light")=>"Claro",
             ("fr","welcome")=>"Bienvenue dans DefCode", ("fr","chat")=>"Chat", ("fr","history")=>"Historique",
             ("fr","settings")=>"Paramètres", ("fr","message")=>"Écrivez un message…", ("fr","send")=>"Envoyer",
             ("fr","attach")=>"Joindre des fichiers", ("fr","empty")=>"Commencez une conversation avec DefCode",
             ("fr","model")=>"Modèle", ("fr","provider")=>"Fournisseur", ("fr","theme")=>"Thème",
-            ("fr","save")=>"Enregistrer les paramètres", ("fr","key")=>"Clé API (session uniquement)",
-            ("fr","key_apply")=>"Appliquer la clé", ("fr","dark")=>"Sombre", ("fr","light")=>"Clair",
+            ("fr","save")=>"Enregistrer les paramètres", ("fr","key")=>"Clé API",
+            ("fr","dark")=>"Sombre", ("fr","light")=>"Clair",
             (_, "welcome")=>"Welcome to DefCode", (_, "chat")=>"Chat", (_, "history")=>"History",
             (_, "settings")=>"Settings", (_, "message")=>"Write a message…", (_, "send")=>"Send",
             (_, "attach")=>"Attach files", (_, "empty")=>"Start a new conversation with DefCode",
             (_, "model")=>"Model", (_, "provider")=>"Provider", (_, "theme")=>"Theme",
-            (_, "save")=>"Save settings", (_, "key")=>"API key (this session only)",
-            (_, "key_apply")=>"Apply key", (_, "dark")=>"Dark", (_, "light")=>"Light",
+            (_, "save")=>"Save settings", (_, "key")=>"API key",
+            (_, "dark")=>"Dark", (_, "light")=>"Light",
             (_, "working")=>"DefCode is thinking…", (_, "add_files")=>"Add files", (_, "remove")=>"Remove",
             _=>"",
         }
@@ -166,6 +166,7 @@ impl DefCodeApp {
         self.busy = true;
         std::thread::spawn(move || {
             let mut command = Command::new(engine);
+            command.env("PYTHONIOENCODING", "utf-8");
             command.arg("ask").arg(prompt);
             for path in files { command.arg("--attach").arg(path); }
             let result = match command.output() {
@@ -201,10 +202,10 @@ impl DefCodeApp {
         }
     }
 
-    fn save_settings(&mut self) {
+    fn save_settings(&mut self) -> bool {
         let path = config_path();
         if let Some(parent) = path.parent() {
-            if let Err(error) = fs::create_dir_all(parent) { self.status = format!("Cannot create config folder: {error}"); return; }
+            if let Err(error) = fs::create_dir_all(parent) { self.status = format!("Cannot create config folder: {error}"); return false; }
         }
         let value = serde_json::json!({
             "provider": self.settings.provider.clone(),
@@ -217,8 +218,8 @@ impl DefCodeApp {
             "timeout": self.settings.timeout,
         });
         match fs::write(&path, format!("{}\n", serde_json::to_string_pretty(&value).unwrap_or_default())) {
-            Ok(()) => self.status = format!("Saved: {}", path.display()),
-            Err(error) => self.status = format!("Cannot save settings: {error}"),
+            Ok(()) => { self.status = format!("Saved: {}", path.display()); true },
+            Err(error) => { self.status = format!("Cannot save settings: {error}"); false },
         }
     }
 
@@ -237,6 +238,7 @@ impl DefCodeApp {
                 ] {
                     if ui.selectable_value(&mut self.settings.provider, id.into(), label).changed() {
                         self.settings.set_provider(id);
+                        self.key_input.clear();
                     }
                 }
             });
@@ -261,22 +263,23 @@ impl DefCodeApp {
         });
         ui.add_space(12.0);
         ui.label(format!("{} · {}", self.tr("key"), self.settings.api_key_env));
-        ui.add(egui::TextEdit::singleline(&mut self.session_key).password(true).desired_width(430.0).hint_text("sk-…"));
-        ui.horizontal(|ui| {
-            if ui.button(self.tr("key_apply")).clicked() {
-                if !self.settings.api_key_env.is_empty() && !self.session_key.is_empty() {
-                    env::set_var(&self.settings.api_key_env, self.session_key.clone());
-                    self.session_key.clear();
-                    self.status = "API key set for this app session only; it is not saved to disk.".into();
+        ui.add(egui::TextEdit::singleline(&mut self.key_input).password(true).desired_width(430.0).hint_text("sk-…"));
+        if ui.button(self.tr("save")).clicked() && self.save_settings() && !self.key_input.is_empty() {
+            let result = (|| -> std::io::Result<_> {
+                let mut child = Command::new(engine_path()).args(["key", "--stdin"])
+                    .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+                child.stdin.take().unwrap().write_all(self.key_input.as_bytes())?;
+                child.wait_with_output()
+            })();
+            match result {
+                Ok(output) if output.status.success() => {
+                    self.key_input.clear();
+                    self.status = "Settings and API key saved.".into();
                 }
+                Ok(output) => self.status = String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+                Err(error) => self.status = format!("Cannot save API key: {error}"),
             }
-            let configured = if self.settings.api_key_env.is_empty() || env::var(&self.settings.api_key_env).map(|v| !v.is_empty()).unwrap_or(false) { "Configured / not required" } else { "Missing environment key" };
-            ui.label(configured);
-        });
-        ui.add_space(12.0);
-        if ui.button(self.tr("save")).clicked() { self.save_settings(); }
-        ui.add_space(10.0);
-        ui.label("The API key is never written to config.json. The password field applies it to this running session only.");
+        }
     }
 
 
@@ -402,17 +405,17 @@ impl DefCodeApp {
     fn draw_chat(&mut self, ui: &mut egui::Ui) {
         let available = ui.available_size();
         ui.vertical_centered(|ui| {
-            ui.add_space((available.y * 0.12).clamp(28.0, 100.0));
+            ui.add_space(12.0);
             if self.messages.is_empty() {
                 ui.label(egui::RichText::new("✦").size(34.0).color(egui::Color32::from_rgb(150, 135, 255)));
                 ui.add_space(8.0);
                 ui.heading(egui::RichText::new(self.tr("welcome")).size(30.0).strong());
-                ui.label(egui::RichText::new("What are we building today?").size(16.0).weak());
+                ui.label(egui::RichText::new(self.tr("empty")).weak());
                 ui.add_space(24.0);
             }
         });
 
-        let history_height = (available.y * 0.43).max(120.0);
+        let history_height = (available.y - 290.0).max(90.0);
         egui::ScrollArea::vertical()
             .id_salt("conversation_scroll")
             .stick_to_bottom(true)
@@ -500,28 +503,7 @@ impl DefCodeApp {
         });
     }
 
-    fn draw_aurora(&self, ui: &egui::Ui) {
-        let rect=ui.max_rect();
-        let painter=ui.painter();
-        let colors=if self.light {
-            [egui::Color32::from_rgba_unmultiplied(90,160,230,18),egui::Color32::from_rgba_unmultiplied(160,115,220,15),egui::Color32::from_rgba_unmultiplied(70,200,170,13)]
-        } else {
-            [egui::Color32::from_rgba_unmultiplied(75,95,210,35),egui::Color32::from_rgba_unmultiplied(120,60,180,28),egui::Color32::from_rgba_unmultiplied(30,150,155,22)]
-        };
-        let time=ui.ctx().input(|input| input.time) as f32;
-        let drift=(time*0.17).sin()*0.035;
-        let sweep=(time*0.13).cos()*0.045;
-        let points=[
-            egui::pos2(rect.left()+rect.width()*(0.72+drift),rect.top()+90.0+(time*0.3).sin()*10.0),
-            egui::pos2(rect.left()+rect.width()*(0.48+sweep),rect.top()+rect.height()*0.66),
-            egui::pos2(rect.left()+rect.width()*(0.92-drift),rect.top()+rect.height()*(0.78+sweep*0.35))
-        ];
-        for (center,color) in points.iter().zip(colors.iter()) {
-            for step in (1..=5).rev() {
-                painter.circle_filled(*center, 45.0*step as f32, egui::Color32::from_rgba_unmultiplied(color.r(),color.g(),color.b(),color.a()/step as u8));
-            }
-        }
-    }
+
 }
 
 impl eframe::App for DefCodeApp {
@@ -538,7 +520,7 @@ impl eframe::App for DefCodeApp {
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new("✦").size(23.0).color(egui::Color32::from_rgb(155,140,255)));
                 ui.heading(egui::RichText::new("DefCode").strong().size(21.0));
-                ui.label(egui::RichText::new("AI workspace · Rust GUI").weak().small());
+                ui.separator();
                 if ui.button("🐾 Pet").on_hover_text("Launch the animated desktop pet").clicked() {
                     let executable = env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf()));
                     if let Some(dir) = executable {
@@ -559,65 +541,25 @@ impl eframe::App for DefCodeApp {
             });
         });
 
-        egui::TopBottomPanel::bottom("bottom_nav").frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(0, 10))).show(ctx, |ui| {
-            ui.vertical_centered(|ui| {
-                egui::Frame::group(ui.style())
-                    .fill(if self.light { egui::Color32::from_rgb(250,250,255) } else { egui::Color32::from_rgb(25,28,40) })
-                    .stroke(egui::Stroke::new(1.0, if self.light { egui::Color32::from_rgb(225,227,238) } else { egui::Color32::from_rgb(58,62,82) }))
-                    .corner_radius(egui::CornerRadius::same(22))
-                    .inner_margin(egui::Margin::symmetric(18, 8))
-                    .show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            for (page, icon, label) in [
-                                (Page::Chat, "✧", self.tr("chat")),
-                                (Page::History, "◷", self.tr("history")),
-                                (Page::Plugins, "⌘", "Plugins"),
-                                (Page::Settings, "⚙", self.tr("settings")),
-                            ] {
-                                let active = self.page == page;
-                                let text = if active { format!("{}  {}", icon, label) } else { icon.to_owned() };
-                                if ui.selectable_label(active, text).clicked() { self.page = page; }
-                            }
-                        });
-                    });
-            });
-        });
-
-        egui::SidePanel::left("history_rail")
-            .resizable(true)
-            .default_width(205.0)
-            .min_width(170.0)
-            .max_width(260.0)
-            .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(12, 14)))
+        egui::SidePanel::left("workspace_navigation").resizable(false).exact_width(164.0)
+            .frame(egui::Frame::side_top_panel(&ctx.style()).inner_margin(16))
             .show(ctx, |ui| {
-                ui.heading(egui::RichText::new("Workspace").size(17.0));
-                ui.add_space(10.0);
-                if ui.add_sized([ui.available_width(), 34.0], egui::Button::new("＋  New chat")).clicked() {
-                    self.page = Page::Chat;
+                ui.spacing_mut().item_spacing.y = 10.0;
+                for (page, label) in [
+                    (Page::Chat, self.tr("chat")), (Page::History, self.tr("history")),
+                    (Page::Plugins, "Plugins"), (Page::Settings, self.tr("settings")),
+                ] {
+                    if ui.selectable_label(self.page == page, label).clicked() { self.page = page; }
                 }
-                ui.add_space(10.0);
-                ui.label(egui::RichText::new("RECENT MESSAGES").weak().size(10.0));
-                egui::ScrollArea::vertical().max_height(ui.available_height() - 150.0).show(ui, |ui| {
-                    let recent: Vec<String> = self.messages.iter().filter(|m| m.role == "user").rev().take(12)
-                        .map(|m| m.text.chars().take(34).collect::<String>()).collect();
-                    if recent.is_empty() {
-                        ui.label(egui::RichText::new("Your conversations will appear here").weak().small());
-                    } else {
-                        for line in recent.iter().rev() {
-                            if ui.selectable_label(false, line).clicked() { self.page = Page::History; }
-                        }
-                    }
-                });
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+                    ui.label(&self.settings.model);
+                    ui.strong(&self.settings.provider);
                     ui.separator();
-                    if ui.button("⚙  Settings").clicked() { self.page = Page::Settings; }
-                    if ui.button("⌘  Plugin Manager").clicked() { self.page = Page::Plugins; }
-                    ui.label(egui::RichText::new("DefCode Full · GUI 0.1.9").weak().small());
                 });
             });
 
         egui::CentralPanel::default().show(ctx, |ui| {
-            self.draw_aurora(ui);
+            ui.spacing_mut().item_spacing = egui::vec2(10.0, 8.0);
             match self.page {
                 Page::Chat=>self.draw_chat(ui),
                 Page::Plugins=>self.draw_plugins(ui),
@@ -647,6 +589,8 @@ fn detect_language() -> String {
 fn config_path() -> PathBuf {
     if cfg!(windows) {
         env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(".")).join("DefCode").join("config.json")
+    } else if cfg!(target_os = "macos") {
+        PathBuf::from(env::var_os("HOME").unwrap_or_default()).join("Library/Application Support/DefCode/config.json")
     } else {
         env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(".")).join(".config")).join("defcode").join("config.json")
     }

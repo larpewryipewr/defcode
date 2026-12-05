@@ -53,7 +53,7 @@ class ProviderAndUiTests(unittest.TestCase):
     def test_banner_brand_is_correct(self):
         output = io.StringIO()
         with patch("sys.stdout", output):
-            _banner()
+            _banner(default_config())
         self.assertIn("DefCode", output.getvalue())
         self.assertNotIn("DEECODE", output.getvalue())
 
