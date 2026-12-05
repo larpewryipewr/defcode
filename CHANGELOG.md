@@ -1,6 +1,6 @@
-## 0.1.9 / 0.9.0-rust
+## 0.1.9
 
-- Split product naming: DefCode Lite 0.1.9 (Python CLI), DefCode Full 0.9.0-rust (Rust terminal frontend), and DefCode GUI 0.1.9.
+- Split product naming: DefCode Lite 0.1.9 (Python CLI), DefCode Full 0.1.9 (Rust terminal frontend), and DefCode GUI 0.1.9.
 - Add request timing and provider-reported input/output token usage; approximate counts are marked with ~ when the provider omits usage.
 - Add portable data-only .DEF plugins shared by Lite and Full.
 - Add standalone .PY plugin import and uninstall support in Lite; code plugins remain unsandboxed.

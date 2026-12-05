@@ -1,4 +1,4 @@
-# DefCode Full Rust Terminal UI 0.9.0-rust
+# DefCode Full Rust Terminal UI 0.1.9
 
 The Rust frontend provides a split terminal layout with a history column and chat panel, a compact ASCII face mark, system-locale translations (English, Russian, Dutch, German, Spanish and French), and dark/light themes.
 
