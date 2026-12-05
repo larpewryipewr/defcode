@@ -184,7 +184,12 @@ CHECK="$WORK/check"
 mkdir -p "$CHECK/deb" "$CHECK/rpm"
 dpkg-deb -x "$DEB_FILE" "$CHECK/deb"
 cmp "$MAIN_BIN" "$CHECK/deb/usr/bin/$CMD"
-( cd "$CHECK/rpm" && rpm2cpio "$OUT_DIR/$BASE-x86_64.rpm" | cpio -idm --quiet )
+if command -v rpm2archive >/dev/null 2>&1; then
+  # rpm2archive handles 64-bit file sizes; rpm2cpio can refuse such packages.
+  rpm2archive - < "$OUT_DIR/$BASE-x86_64.rpm" | tar -xzf - -C "$CHECK/rpm"
+else
+  ( cd "$CHECK/rpm" && rpm2cpio "$OUT_DIR/$BASE-x86_64.rpm" | cpio -idm --quiet )
+fi
 cmp "$MAIN_BIN" "$CHECK/rpm/usr/bin/$CMD"
 [ -x "$CHECK/rpm/usr/bin/$CMD" ]
 echo "built: $(basename "$DEB_FILE") $(basename "$OUT_DIR/$BASE-x86_64.rpm") $(basename "$APPIMAGE_FILE")"

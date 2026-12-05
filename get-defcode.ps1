@@ -42,10 +42,12 @@ switch ($Edition) {
 if ($Version) {
     $Version = $Version.TrimStart('v')
 } else {
-    $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases?per_page=50" -Headers @{ 'User-Agent' = 'defcode-installer' }
-    $release = $releases | Where-Object { $_.tag_name -match $TagPattern } | Select-Object -First 1
-    if (-not $release) { throw "Could not find a published DefCode $Label release." }
-    $Version = ($release.tag_name -replace '^v', '') -replace '-(gui|rust)$', ''
+    # The Atom feed is used instead of the REST API: it is not subject to the anonymous API rate limit.
+    $feed = (Invoke-WebRequest -Uri "https://github.com/$Repo/releases.atom" -UseBasicParsing).Content
+    $tags = [regex]::Matches($feed, 'releases/tag/([^"<]+)') | ForEach-Object { $_.Groups[1].Value }
+    $latestTag = $tags | Where-Object { $_ -match $TagPattern } | Select-Object -First 1
+    if (-not $latestTag) { throw "Could not find a published DefCode $Label release." }
+    $Version = ($latestTag -replace '^v', '') -replace '-(gui|rust)$', ''
 }
 $Tag = "v$Version$Suffix"
 Write-Host "Installing DefCode $Label $Version ($Tag) to $InstallDir"

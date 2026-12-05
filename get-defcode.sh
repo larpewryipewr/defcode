@@ -59,8 +59,9 @@ esac
 if [ -n "$VERSION" ]; then
     VERSION="${VERSION#v}"
 else
-    VERSION="$(curl -fsSL "https://api.github.com/repos/$REPO/releases?per_page=50" \
-        | grep -o '"tag_name": *"[^"]*"' | sed 's/.*: *"\(.*\)"/\1/' \
+    # The Atom feed is used instead of the REST API: it is not subject to the anonymous API rate limit.
+    VERSION="$(curl -fsSL "https://github.com/$REPO/releases.atom" \
+        | grep -o 'releases/tag/[^"]*' | sed 's#.*/##' \
         | grep -E "$TAG_RE" | head -n 1 | sed 's/^v//; s/-gui$//; s/-rust$//')" || true
     [ -n "$VERSION" ] || die "could not find a published DefCode $LABEL release"
 fi
