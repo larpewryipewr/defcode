@@ -54,6 +54,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: release-assets
+          pattern: lite-*
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
@@ -138,6 +139,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: release-assets
+          pattern: full-*
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
@@ -201,6 +203,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: release-assets
+          pattern: gui-*
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
