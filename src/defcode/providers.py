@@ -11,7 +11,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from defcode.config import MODE_LIMITS
-from defcode.free_ai import GatewayError, events, gateway_request
+from defcode.free_ai import GatewayError, events, gateway_request, request
 from defcode.credentials import saved_key
 
 
@@ -129,6 +129,30 @@ def _api_key(config: dict[str, Any]) -> str:
         suffix = " or " + " or ".join(alternatives) if alternatives else ""
         raise ProviderError(f"API key is not configured. Set {env_name}{suffix} in the environment or save it with :key.")
     return value
+
+
+def model_catalog(config):
+    protocol = config["protocol"]
+    base_url = config["base_url"].rstrip("/")
+    try:
+        if protocol == "free":
+            with gateway_request(config, "/v1/models") as response:
+                return json.load(response)
+        if protocol == "ollama":
+            key_env = str(config.get("api_key_env", "")).strip()
+            key = (os.environ.get(key_env) or saved_key(config)) if key_env else ""
+            with request(base_url + "/api/tags", token=key, timeout=config["timeout"]) as response:
+                return {"data": [{"id": item["name"]} for item in json.load(response)["models"]]}
+        key = _api_key(config)
+        if protocol == "anthropic":
+            headers = {"x-api-key": key, "anthropic-version": "2023-06-01"}
+            reply = request(base_url + "/v1/models", timeout=config["timeout"], headers=headers)
+        else:
+            reply = request(base_url + "/models", token=key, timeout=config["timeout"])
+        with reply:
+            return {"data": [{"id": item["id"]} for item in json.load(reply)["data"]]}
+    except (GatewayError, ValueError, OSError, TypeError, KeyError) as exc:
+        raise ProviderError(str(exc)) from exc
 
 
 def _free_complete(config, messages, system_prompt, images, max_tokens, on_delta, return_metadata):

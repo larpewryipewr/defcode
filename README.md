@@ -6,6 +6,7 @@ DefCode is an AI coding assistant by Def Group, powered by AI and released under
 
 - [Free AI gateway, quotas, and API setup](docs/free-ai.md)
 - [Unified build and installation notes](docs/release-0.2.5.md)
+- [MCP configuration and tool discovery](docs/mcp.md)
 - [Marketplace integration contract and legacy plugin formats](docs/marketplace.md)
 - [Contributing and testing](CONTRIBUTING.md)
 

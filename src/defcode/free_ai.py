@@ -26,12 +26,12 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def request(url, *, token="", data=None, timeout=60):
+def request(url, *, token="", data=None, timeout=60, headers=None):
     address = urlsplit(url)
     local = address.hostname in {"localhost", "127.0.0.1", "::1"}
     if (address.scheme != "https" and not (local and address.scheme == "http")) or address.username or address.password:
         raise GatewayError("Use an HTTPS API endpoint or loopback HTTP.")
-    headers = {"Content-Type": "application/json"}
+    headers = {"Content-Type": "application/json", **(headers or {})}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     payload = json.dumps(data, ensure_ascii=False).encode() if data is not None else None

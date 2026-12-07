@@ -4,7 +4,7 @@
 
 Def Group · Powered by AI · MIT
 
-This preview groups all editions and platforms into a single release. Free AI requires a sponsor-operated gateway and a DefCode invitation. See [gateway setup](free-ai.md).
+This preview groups all editions and platforms into a single release. Free AI requires a sponsor-operated gateway and a DefCode invitation. See [gateway setup](https://github.com/larpewryipewr/defcode/blob/v0.2.5/docs/free-ai.md).
 
 - Windows x64 has standalone EXEs and a portable ZIP. Extract the ZIP and open a terminal in its directory to run `./defcode.exe` or `./defcode-rs.exe`.
 - Debian/Ubuntu and Fedora x86_64 have DEB and RPM packages. Install Lite alongside Full if you use the terminal or GUI frontend.
@@ -26,4 +26,4 @@ Invoke-WebRequest https://raw.githubusercontent.com/larpewryipewr/defcode/v0.2.5
 .\get-defcode.ps1 -Edition full -Version 0.2.5
 ```
 
-This preview covers the streaming gateway, server quotas, Desktop sessions and settings, project notes, CLI modes and the native Mobile chat. Agent 2.0, MCP, the editor, full Marketplace integration, Liquid Glass and complete platform/localization parity remain in development.
+This preview covers the streaming gateway, server quotas, Desktop sessions and settings, project notes, CLI modes and the native Mobile chat. The autonomous agent, MCP tool execution, the full editor, Marketplace publishing, Liquid Glass and complete platform/localization parity remain in development.

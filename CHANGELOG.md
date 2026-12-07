@@ -5,6 +5,7 @@
 - Add endpoint-scoped key storage for gateway invitations, local project notes and DEFCODE.md context, and Ask, Plan, Review and Debug interactions.
 - Add DeepSeek, Gemini, Qwen and LM Studio provider profiles and Normal/Pro budgets. Keep the legacy budget values.
 - Add an Android Material 3 client with gateway or custom API chat, settings, encrypted credentials, text attachments, local notes and system speech recognition.
+- Add MCP server configuration and tool discovery, explicit Marketplace catalog and checked DEF installation, provider model listing, and workspace Git diff.
 - Compile standalone Rust plugins with the standard .rs extension and an explicit confirmation. Keep compatibility with .RUST.
 - Build a single release draft containing the verified desktop and APK artifacts. Preserve existing published edition-specific releases.
 

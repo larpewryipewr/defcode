@@ -38,7 +38,7 @@ fn unix_time() -> u64 {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Page { Chat, History, Plugins, Settings }
+enum Page { Chat, History, Plugins, Memory, Settings }
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Message { role: String, text: String }
@@ -118,6 +118,9 @@ struct DefCodeApp {
     refresh_at: u64,
     cancel: Arc<AtomicBool>,
     interaction: String,
+    notes: Vec<serde_json::Value>,
+    note_name: String,
+    note_text: String,
 }
 
 impl DefCodeApp {
@@ -145,6 +148,9 @@ impl DefCodeApp {
             refresh_at: 0,
             cancel: Arc::new(AtomicBool::new(false)),
             interaction: String::new(),
+            notes: Vec::new(),
+            note_name: String::new(),
+            note_text: String::new(),
         };
         app.light = env::var("DEFCODE_THEME").map(|v| v.eq_ignore_ascii_case("light"))
             .unwrap_or_else(|_| cc.storage.and_then(|storage| eframe::get_value(storage, "light")).unwrap_or(false));
@@ -461,8 +467,65 @@ impl DefCodeApp {
     }
 
 
+    fn reload_memory(&mut self) {
+        match engine_json(&["memory", "list"]) {
+            Ok(notes) => self.notes = notes.as_array().cloned().unwrap_or_default(),
+            Err(error) => self.status = error,
+        }
+    }
+
+    fn edit_memory(&mut self, operation: &str) {
+        let mut command = Command::new(engine_path());
+        command.env("PYTHONIOENCODING", "utf-8").args(["memory", "--", operation, &self.note_name]);
+        if operation == "set" { command.arg(&self.note_text); }
+        match command.output() {
+            Ok(output) if output.status.success() => {
+                self.reload_memory();
+                self.status = "Project memory updated".into();
+                if operation == "delete" { self.note_name.clear(); self.note_text.clear(); }
+            }
+            Ok(output) => self.status = String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+            Err(error) => self.status = error.to_string(),
+        }
+    }
+
+    fn draw_memory(&mut self, ui: &mut egui::Ui) {
+        ui.heading("Project memory");
+        ui.small(&self.settings.workspace);
+        ui.label("Enabled notes and DEFCODE.md are sent with model requests.");
+        ui.separator();
+        ui.horizontal_wrapped(|ui| {
+            for note in &self.notes {
+                let name = note["name"].as_str().unwrap_or_default();
+                let enabled = note["enabled"].as_bool().unwrap_or(false);
+                let label = if enabled { name.into() } else { format!("{name} (disabled)") };
+                if ui.selectable_label(self.note_name == name, label).clicked() {
+                    self.note_name = name.into();
+                    self.note_text = note["text"].as_str().unwrap_or_default().into();
+                }
+            }
+        });
+        ui.add(egui::TextEdit::singleline(&mut self.note_name).hint_text("Note name"));
+        ui.add(egui::TextEdit::multiline(&mut self.note_text).hint_text("Project rules, decisions or preferences").desired_rows(8));
+        ui.horizontal(|ui| {
+            if ui.add_enabled(!self.note_name.trim().is_empty() && !self.note_text.trim().is_empty(), lime_button("Save note")).clicked() {
+                self.edit_memory("set");
+            }
+            let existing = self.notes.iter().find(|note| note["name"].as_str() == Some(&self.note_name));
+            if let Some(note) = existing {
+                let enabled = note["enabled"].as_bool().unwrap_or(false);
+                if ui.button(if enabled { "Disable" } else { "Enable" }).clicked() {
+                    self.edit_memory(if enabled { "disable" } else { "enable" });
+                }
+                if ui.button("Delete").clicked() { self.edit_memory("delete"); }
+            }
+            if ui.button("New note").clicked() { self.note_name.clear(); self.note_text.clear(); }
+        });
+    }
+
     fn draw_plugins(&mut self, ui: &mut egui::Ui) {
         ui.heading("Plugin Manager");
+        ui.hyperlink_to("DefCode Marketplace", "https://defplugin.base44.app/");
         ui.label("DefCode plugins: .DEF (portable), .PY (Lite), .RUST (Full)");
         ui.label("Code plugins run with your user permissions. Review source before enabling or running.");
         ui.add_space(12.0);
@@ -605,7 +668,7 @@ impl DefCodeApp {
                         if !is_user {
                             ui.label(egui::RichText::new("✦").color(LIME).strong());
                         }
-                        let fill = if self.light {
+                        let fill = if !ui.visuals().dark_mode {
                             if is_user { egui::Color32::from_rgb(235, 239, 250) } else { egui::Color32::from_rgba_unmultiplied(255,255,255,180) }
                         } else if is_user {
                             egui::Color32::from_rgb(34, 45, 28)
@@ -634,7 +697,7 @@ impl DefCodeApp {
             });
 
         ui.add_space(10.0);
-        let composer_fill = if self.light { egui::Color32::from_rgb(250, 250, 255) } else { egui::Color32::from_rgb(23, 26, 33) };
+        let composer_fill = if !ui.visuals().dark_mode { egui::Color32::from_rgb(250, 250, 255) } else { egui::Color32::from_rgb(23, 26, 33) };
         egui::Frame::group(ui.style())
             .fill(composer_fill)
             .stroke(egui::Stroke::new(1.0_f32, if self.light { egui::Color32::from_rgb(220,222,235) } else { egui::Color32::from_rgb(66,70,91) }))
@@ -710,6 +773,11 @@ impl eframe::App for DefCodeApp {
                     if let Some(message) = self.messages.last_mut() { message.text.push_str(&text); }
                 }
                 Event::Done(details) => {
+                    if details.contains("Insufficient quota in five_hours") {
+                        self.quota_dialog = Some("five_hours".into());
+                    } else if details.contains("Insufficient quota in week") {
+                        self.quota_dialog = Some("week".into());
+                    }
                     self.status = details;
                     if self.messages.last().is_some_and(|message| message.text.is_empty()) { self.messages.pop(); }
                     self.busy = false;
@@ -816,9 +884,12 @@ impl eframe::App for DefCodeApp {
                 });
                 for (page, label) in [
                     (Page::Chat, self.tr("chat")), (Page::History, self.tr("history")),
-                    (Page::Plugins, "Plugins"), (Page::Settings, self.tr("settings")),
+                    (Page::Plugins, "Plugins"), (Page::Memory, "Memory"), (Page::Settings, self.tr("settings")),
                 ] {
-                    if ui.selectable_label(self.page == page, label).clicked() { self.page = page; }
+                    if ui.selectable_label(self.page == page, label).clicked() {
+                        self.page = page;
+                        if page == Page::Memory { self.reload_memory(); }
+                    }
                 }
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
                     if self.settings.provider == "defcode-free" {
@@ -836,6 +907,7 @@ impl eframe::App for DefCodeApp {
             match self.page {
                 Page::Chat=>self.draw_chat(ui),
                 Page::Plugins=>self.draw_plugins(ui),
+                Page::Memory=>self.draw_memory(ui),
                 Page::History=>{
                     ui.heading(self.tr("history"));
                     egui::ScrollArea::vertical().show(ui, |ui| {

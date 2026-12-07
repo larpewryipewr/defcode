@@ -259,7 +259,7 @@ fn run_repl()->i32 {
             "agent"=>{let mut call=vec!["agent".into()];call.extend(args.iter().cloned());call_engine(&call);},
             "create"=>{let mut call=vec!["create".into()];call.extend(args.iter().cloned());call_engine(&call);},
             "update"=>{call_engine(&["update".into()]);},
-            "free"|"offline"|"usage"|"limits"|"models"|"memory"|"doctor"|"version"=>{
+            "free"|"offline"|"usage"|"limits"|"models"|"memory"|"doctor"|"version"|"marketplace"|"diff"|"mcp"=>{
                 let mut call=vec![name];call.extend(args.iter().cloned());call_engine(&call);
             },
             "ask"|"plan"|"review"|"fix" if !args.is_empty()=>{

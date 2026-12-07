@@ -12,6 +12,8 @@ import platform
 import shlex
 import shutil
 import sys
+import subprocess
+import webbrowser
 import time
 from pathlib import Path
 from typing import Any
@@ -21,10 +23,12 @@ from defcode.credentials import store_key, saved_key
 from defcode.attachments import AttachmentBundle, load_attachments
 from defcode.config import MODE_LIMITS, PROVIDER_PRESETS, config_dir, load_config, save_config, set_provider, set_setting
 from defcode.free_ai import GatewayError, gateway_request
-from defcode.memory import context as memory_context, memory
+from defcode.memory import context as memory_context, memory, project_path
+from defcode.marketplace import SITE, catalog, install_def
+from defcode.mcp_client import manage as manage_mcp
 from defcode.generation import GenerationError, parse_generation_response, write_generation
 from defcode.plugins import PluginManager
-from defcode.providers import ProviderError, complete
+from defcode.providers import ProviderError, complete, model_catalog
 from defcode.update import UpdateError, update_defcode
 from defcode.workbench import WorkspaceError, discover_sdks, format_workspace_context, resolve_workspace, write_workspace_project
 from defcode.command_guard import assess_command
@@ -437,6 +441,9 @@ DefCode Lite commands (all command prefixes work: :, / and !):
   :models, :usage, :limits              Inspect the Free AI gateway
   :ask, :plan, :fix, :review PROMPT      Select a focused interaction
   :memory [list|set|enable|disable|delete]  Manage local project notes
+  :marketplace [search|info|refresh|install]  Browse the configured catalog
+  :mcp [list|import|export|enable|disable|remove|tools]
+  :diff [staged]                        Review tracked changes in the workspace
   :create ready DESCRIPTION             Generate a ready-to-run program
   :create project DESCRIPTION           Generate a multi-file project
   :workspace [PATH]                     Select the working project directory
@@ -537,11 +544,13 @@ def _attachment_paths(raw):
 def _extension(config, command, args, *, machine=False):
     try:
         if command in {"limits", "usage", "models"}:
-            if config.get("protocol") != "free":
+            if command != "models" and config.get("protocol") != "free":
                 raise ValueError("Select DefCode Free AI first.")
-            path = "/v1/models" if command == "models" else "/v1/usage"
-            with gateway_request(config, path) as response:
-                result = json.load(response)
+            if command == "models":
+                result = model_catalog(config)
+            else:
+                with gateway_request(config, "/v1/usage") as response:
+                    result = json.load(response)
             if machine or command == "models":
                 print(json.dumps(result, ensure_ascii=False))
             else:
@@ -557,6 +566,41 @@ def _extension(config, command, args, *, machine=False):
                 config["model"] = ""
             save_config(config)
             print(f"Provider: {config['provider']}")
+        elif command == "mcp":
+            return manage_mcp(args)
+        elif command == "diff":
+            command_line = ["git", "--no-pager", "-c", "core.fsmonitor=false", "diff",
+                            "--no-ext-diff", "--no-textconv"]
+            if args == ["staged"]:
+                command_line.append("--cached")
+            elif args:
+                raise ValueError("Use diff [staged].")
+            return subprocess.run(command_line, cwd=project_path(config), check=False).returncode
+        elif command == "marketplace":
+            if not args:
+                print(SITE)
+                webbrowser.open(SITE)
+            else:
+                operation, *query = args
+                if operation in {"refresh", "search", "list", "info", "install"}:
+                    entries = catalog(refresh=operation == "refresh")
+                else:
+                    raise ValueError("Use marketplace [search TEXT|info ID|refresh|install ID].")
+                if operation in {"info", "install"}:
+                    entry = next((entry for entry in entries if query == [entry["id"]]), None)
+                    if entry is None:
+                        raise ValueError("Plugin ID was not found in the catalog.")
+                    print(json.dumps(entry, indent=2, ensure_ascii=False))
+                    if operation == "install":
+                        if input("Type INSTALL to install the reviewed DEF file: ").strip() != "INSTALL":
+                            return 1
+                        print(f"Installed {install_def(entry)}. Enable it from the plugin menu.")
+                else:
+                    text = " ".join(query).casefold()
+                    for entry in entries:
+                        searchable = " ".join(str(entry.get(field, "")) for field in ("id", "name", "category", "format"))
+                        if text in searchable.casefold():
+                            print(f"{entry['id']}  {entry.get('version', '')}  {entry.get('category', '')}")
         elif command == "memory":
             operation, name, *text = args if len(args) >= 2 else [(args or ["list"])[0], None]
             if operation not in {"list", "set", "delete", "enable", "disable"}:
@@ -565,7 +609,7 @@ def _extension(config, command, args, *, machine=False):
             if operation == "list":
                 print(json.dumps(result, indent=2, ensure_ascii=False))
         return 0
-    except (GatewayError, ValueError, OSError, sqlite3.Error) as exc:
+    except (GatewayError, ProviderError, ValueError, OSError, EOFError, sqlite3.Error) as exc:
         print(str(exc), file=sys.stderr)
         return 1
 
@@ -678,7 +722,7 @@ def _interactive(initial_attachments: list[str] | None = None) -> int:
                 print(_request(config, [{"role": "user", "content": _prepare_user_text(" ".join(args), bundle)}], bundle, system))
             except ProviderError as exc:
                 print(f"API error: {exc}", file=sys.stderr)
-        elif command in {"free", "offline", "memory", "usage", "limits", "models"}:
+        elif command in {"free", "offline", "memory", "usage", "limits", "models", "marketplace", "diff", "mcp"}:
             _extension(config, command, args)
         elif command == "doctor":
             _doctor()
@@ -769,7 +813,8 @@ def build_parser() -> argparse.ArgumentParser:
         sub.add_parser(command).add_argument("--json", action="store_true")
     sub.add_parser("free").add_argument("options", nargs="*")
     sub.add_parser("offline").add_argument("options", nargs="*")
-    sub.add_parser("memory").add_argument("options", nargs="*")
+    for command in ("memory", "marketplace", "diff", "mcp"):
+        sub.add_parser(command).add_argument("options", nargs="*")
     ask.add_argument("--attach", action="append", default=[])
     ask.add_argument("--mode", choices=list(MODE_LIMITS))
     create = sub.add_parser("create", help="generate a program or project")
@@ -806,7 +851,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.action in {None, "chat"}:
         return _interactive(getattr(args, "attach", []))
-    if args.action in {"usage", "limits", "models", "free", "offline", "memory"}:
+    if args.action in {"usage", "limits", "models", "free", "offline", "memory", "marketplace", "diff", "mcp"}:
         return _extension(load_config(), args.action, getattr(args, "options", []), machine=getattr(args, "json", False))
     if args.action == "key":
         return _save_key(load_config(), args.stdin)
