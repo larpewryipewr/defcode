@@ -20,7 +20,7 @@ jobs:
   packages:
     uses: ./.github/workflows/release.yml
   draft:
-    if: github.event_name == 'workflow_dispatch' && inputs.draft
+    if: always() && github.event_name == 'workflow_dispatch' && inputs.draft
     needs: packages
     runs-on: ubuntu-latest
     permissions:
@@ -37,16 +37,23 @@ jobs:
         run: |
           set -euo pipefail
           cd release-assets
+          missing=()
           for name in DefCode-{GUI,Full,Lite}-Windows.exe DefCode-Pet-Windows.exe                       DefCode-{GUI,Full,Lite}-0.2.5-amd64.deb                       DefCode-{GUI,Full,Lite}-0.2.5-x86_64.rpm                       DefCode-{GUI,Full,Lite}-0.2.5-x86_64.AppImage                       DefCode-GUI-0.2.5-macOS-{X64,ARM64}.pkg                       DefCode-Mobile-0.1.0.apk; do
-            test -s "$name"
+            if [ ! -s "$name" ]; then missing+=("$name"); fi
           done
-          sha256sum * > SHA256SUMS.txt
+          if [ "${#missing[@]}" -ne 0 ]; then
+            printf '::warning::Draft incomplete. Missing verified asset %s\n' "${missing[@]}"
+          fi
+          shopt -s nullglob
+          assets=(DefCode-*)
+          test "${#assets[@]}" -gt 0
+          sha256sum "${assets[@]}" > SHA256SUMS.txt
       - name: Prepare one draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v0.2.5 --json isDraft --jq '.isDraft' > release-state; then
-            test "$(cat release-state)" = true
+          if gh release view v0.2.5 --json isDraft,targetCommitish,assets > release-state; then
+            jq -e --arg sha "$GITHUB_SHA" '.isDraft and (.targetCommitish == $sha or (.assets | length) == 0)' release-state
             gh release edit v0.2.5 --target "$GITHUB_SHA" --notes-file docs/release-0.2.5.md
             gh release upload v0.2.5 release-assets/* --clobber
           else

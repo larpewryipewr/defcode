@@ -31,7 +31,29 @@ jobs:
             "$sdk_manager" --sdk_root="$sdk_dir" 'platforms;android-35' 'build-tools;35.0.0'
           fi
           export ANDROID_HOME="$sdk_dir"
-          gradle --no-daemon testDebugUnitTest lintDebug assembleDebug
+          python - <<'PYTHON'
+          import os
+          from pathlib import Path
+          from urllib.parse import urlsplit
+
+          properties = []
+          for scheme in ("http", "https"):
+              proxy = urlsplit(os.environ.get(scheme + "_proxy") or os.environ.get(scheme.upper() + "_PROXY", ""))
+              if proxy.hostname and not proxy.username:
+                  properties += [f"systemProp.{scheme}.proxyHost={proxy.hostname}",
+                                 f"systemProp.{scheme}.proxyPort={proxy.port or 80}"]
+          if properties:
+              location = Path(os.environ.get("GRADLE_USER_HOME", Path.home() / ".gradle")) / "gradle.properties"
+              with location.open("a", encoding="utf-8") as file:
+                  file.write("\n" + "\n".join(properties) + "\n")
+          PYTHON
+          if ! gradle --no-daemon --console=plain testDebugUnitTest lintDebug assembleDebug > build-android.log 2>&1; then
+            cat build-android.log
+            summary="$(awk '/What went wrong/{getline; print; exit} /^e: /{print; exit}' build-android.log)"
+            echo "::error title=Android Gradle build failed::${summary:-See the Android job log.}"
+            exit 1
+          fi
+          cat build-android.log
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify app/build/outputs/apk/debug/app-debug.apk
           cp app/build/outputs/apk/debug/app-debug.apk DefCode-Mobile-0.1.0.apk
       - uses: actions/upload-artifact@v4
