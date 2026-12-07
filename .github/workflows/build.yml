@@ -70,21 +70,6 @@ jobs:
           done
           exit 1
   draft:
-        description: Create or refresh the private v0.2.5 release draft
-        type: boolean
-        default: false
-
-permissions:
-  contents: read
-
-concurrency:
-  group: defcode-distribution-${{ github.ref }}
-  cancel-in-progress: false
-
-jobs:
-  packages:
-    uses: ./.github/workflows/release.yml
-  draft:
     needs: [apple, wait-for-desktop]
     runs-on: ubuntu-latest
     permissions:
