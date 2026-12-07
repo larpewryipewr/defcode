@@ -1,32 +1,125 @@
-name: Build binaries
+name: Pack on the alternate Apple Silicon runner
 
-on:
-  workflow_dispatch:
-  push:
-    tags: ["v*"]
+on: workflow_dispatch
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  VERSION: '0.2.5'
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            artifact: defcode-linux
-          - os: windows-latest
-            artifact: defcode-windows
-          - os: macos-latest
-            artifact: defcode-macos
-    runs-on: ${{ matrix.os }}
+  apple:
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 023654db767f5f39b051ef79a16cad9fb18aaf3f
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - run: python -m pip install --upgrade pip pyinstaller
-      - run: python -m pip install .
-      - run: pyinstaller --onefile --name defcode scripts/defcode_entry.py
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test and freeze Python CLI
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          python -m pip install ".[mcp,pdf]" pyinstaller
+          python -m unittest discover -s tests -v
+          pyinstaller --onefile --name defcode scripts/defcode_entry.py
+      - name: Build Rust clients
+        run: |
+          cargo test --manifest-path rust/Cargo.toml --locked
+          cargo build --release --manifest-path rust/Cargo.toml --locked
+          cargo build --release --manifest-path desktop/Cargo.toml --locked --bins
+      - name: macOS package and CLI binaries
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          PACKAGE_ARCH: ARM64
+        run: |
+          test "$(uname -m)" = arm64
+          ./dist/defcode --version
+          ./rust/target/release/defcode-rs --version
+          mkdir -p packages pkgroot/usr/local/bin
+          install -m 755 desktop/target/release/defcode-desktop desktop/target/release/defcode-pet             dist/defcode rust/target/release/defcode-rs pkgroot/usr/local/bin/
+          pkgbuild --root pkgroot --identifier org.defgroup.defcode --version "$VERSION" --install-location /             "packages/DefCode-GUI-$VERSION-macOS-$PACKAGE_ARCH.pkg"
+          pkgutil --payload-files "packages/DefCode-GUI-$VERSION-macOS-$PACKAGE_ARCH.pkg" | grep 'defcode-desktop'
+          cp dist/defcode "packages/DefCode-Lite-macOS-$PACKAGE_ARCH"
+          cp rust/target/release/defcode-rs "packages/DefCode-Full-macOS-$PACKAGE_ARCH"
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
-          path: dist/defcode*
+          name: distribution-macos-fallback-ARM64
+          path: packages/*
+          if-no-files-found: error
+  wait-for-desktop:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the exact source run and wait for its other packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh run view 47840402809 --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)" = 023654db767f5f39b051ef79a16cad9fb18aaf3f
+          for i in $(seq 1 36); do
+            gh run view 47840402809 --repo "$GITHUB_REPOSITORY" --json jobs > jobs.json
+            if jq -e '[.jobs[]|select(.name|test("ARM64|draft")|not)|.conclusion] == ["success","success","success","success"]' jobs.json; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
+  draft:
+    needs: [apple, wait-for-desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 023654db767f5f39b051ef79a16cad9fb18aaf3f
+      - uses: actions/download-artifact@v4
+        with:
+          name: distribution-macos-fallback-ARM64
+          path: release-assets
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          pattern: distribution-*
+          merge-multiple: true
+          run-id: 47840402809
+          github-token: ${{ github.token }}
+      - name: Verify the full release and generate checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          install -m 755 get-defcode.sh release-assets/get-defcode.sh
+          git archive --prefix=defcode-0.2.5/ --format=tar.gz -o release-assets/DefCode-0.2.5-source.tar.gz HEAD
+          cd release-assets
+          expected=(
+            DefCode-{GUI,Full,Lite}-Windows.exe DefCode-Pet-Windows.exe
+            DefCode-{GUI,Full,Lite}-0.2.5-amd64.deb
+            DefCode-{GUI,Full,Lite}-0.2.5-x86_64.rpm
+            DefCode-{GUI,Full,Lite}-0.2.5-x86_64.AppImage
+            DefCode-GUI-0.2.5-macOS-{X64,ARM64}.pkg
+            DefCode-{Full,Lite}-macOS-{X64,ARM64}
+            DefCode-Mobile-0.1.0.apk DefCode-0.2.5-Windows-X64.zip
+            DefCode-0.2.5-Linux-X64.tar.gz DefCode-0.2.5-source.tar.gz get-defcode.sh
+          )
+          for name in "${expected[@]}"; do
+            test -s "$name" || { echo "::error::Missing artifact $name"; exit 1; }
+          done
+          sha256sum "${expected[@]}" > SHA256SUMS.txt
+      - name: Prepare one draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          release_sha="$(git rev-parse HEAD)"
+          if gh release view v0.2.5 --json isDraft,targetCommitish,assets > release-state; then
+            jq -e '.isDraft' release-state
+            gh release upload v0.2.5 release-assets/* --clobber
+            gh release edit v0.2.5 --target "$release_sha" --notes-file docs/release-0.2.5.md
+          else
+            gh release create v0.2.5 release-assets/* --target "$release_sha"               --title 'DefCode 0.2.5 — Free Intelligence Update' --notes-file docs/release-0.2.5.md --draft
+          fi

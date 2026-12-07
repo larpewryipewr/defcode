@@ -63,6 +63,8 @@ def _office_text(path: Path) -> str:
             targets = [name for name in names if name == "word/document.xml"]
         elif path.suffix.lower() == ".pptx":
             targets = sorted(name for name in names if name.startswith("ppt/slides/slide") and name.endswith(".xml"))
+        elif path.suffix.lower() in {".odt", ".odp", ".ods"}:
+            targets = ["content.xml"]
         else:
             targets = [name for name in names if name == "xl/sharedStrings.xml"]
             targets += sorted(name for name in names if name.startswith("xl/worksheets/sheet") and name.endswith(".xml"))

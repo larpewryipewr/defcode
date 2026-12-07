@@ -1,9 +1,9 @@
 [package]
 name = "defcode-rs"
-version = "0.1.9"
+version = "0.2.5"
 edition = "2021"
 description = "DefCode Full — Rust terminal client"
-license = "LicenseRef-Proprietary"
+license = "MIT"
 readme = "README.md"
 
 [[bin]]

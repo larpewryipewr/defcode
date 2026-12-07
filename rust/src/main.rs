@@ -4,7 +4,7 @@ use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
-const VERSION: &str = "0.1.9";
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Clone, Copy, PartialEq)]
 enum Lang { En, Ru, Nl, De, Es, Fr }
@@ -31,12 +31,12 @@ fn tr(key: &str) -> &'static str {
         (Lang::Fr,"empty")=>"Aucun message", (_, "empty")=>"No messages yet",
         (Lang::Ru,"prompt")=>"Сообщение", (Lang::Nl,"prompt")=>"Bericht", (Lang::De,"prompt")=>"Nachricht",
         (Lang::Es,"prompt")=>"Mensaje", (Lang::Fr,"prompt")=>"Message", (_, "prompt")=>"Message",
-        (Lang::Ru,"help")=>"Команды: :attach ПУТЬ · :model ID · :mode РЕЖИМ · :theme dark|light · :settings · :pluginmenu · :help · :quit",
-        (Lang::Nl,"help")=>"Commando's: :attach PAD · :model ID · :mode MODE · :theme dark|light · :settings · :pluginmenu · :help · :quit",
-        (Lang::De,"help")=>"Befehle: :attach PFAD · :model ID · :mode MODUS · :theme dark|light · :settings · :pluginmenu · :help · :quit",
-        (Lang::Es,"help")=>"Comandos: :attach RUTA · :model ID · :mode MODO · :theme dark|light · :settings · :pluginmenu · :help · :quit",
-        (Lang::Fr,"help")=>"Commandes : :attach CHEMIN · :model ID · :mode MODE · :theme dark|light · :settings · :pluginmenu · :help · :quit",
-        (_, "help")=>"Commands: :attach PATH · :model ID · :mode MODE · :theme dark|light · :settings · :plugins · :pluginmenu · :help · :quit",
+        (Lang::Ru,"help")=>"Команды: :attach ПУТЬ · :model ID · :mode РЕЖИМ · :theme dark|light · :history · :key · :settings · :pluginmenu · :help · :quit",
+        (Lang::Nl,"help")=>"Commando's: :attach PAD · :model ID · :mode MODE · :theme dark|light · :history · :key · :settings · :pluginmenu · :help · :quit",
+        (Lang::De,"help")=>"Befehle: :attach PFAD · :model ID · :mode MODUS · :theme dark|light · :history · :key · :settings · :pluginmenu · :help · :quit",
+        (Lang::Es,"help")=>"Comandos: :attach RUTA · :model ID · :mode MODO · :theme dark|light · :history · :key · :settings · :pluginmenu · :help · :quit",
+        (Lang::Fr,"help")=>"Commandes : :attach CHEMIN · :model ID · :mode MODE · :theme dark|light · :history · :key · :settings · :pluginmenu · :help · :quit",
+        (_, "help")=>"Commands: :attach PATH · :model ID · :mode MODE · :theme dark|light · :history · :key · :settings · :plugins · :pluginmenu · :help · :quit",
         (Lang::Ru,"attached")=>"Прикреплено", (Lang::Nl,"attached")=>"Bijgevoegd", (Lang::De,"attached")=>"Angehängt",
         (Lang::Es,"attached")=>"Adjunto", (Lang::Fr,"attached")=>"Joint", (_, "attached")=>"Attached",
         (Lang::Ru,"thinking")=>"DefCode думает…", (Lang::Nl,"thinking")=>"DefCode denkt…",
@@ -58,7 +58,7 @@ fn parse_words(s: &str) -> Vec<String> {
     let mut out=Vec::new(); let mut cur=String::new(); let mut quote=None; let mut escape=false;
     for c in s.chars() {
         if escape {cur.push(c);escape=false;continue}
-        if c=='\\' {escape=true;continue}
+        if c=='\\' && !cfg!(windows) && quote!=Some('\'') {escape=true;continue}
         if let Some(q)=quote {if c==q {quote=None} else {cur.push(c)};continue}
         if c=='"' || c=='\'' {quote=Some(c)} else if c.is_whitespace() {if !cur.is_empty(){out.push(std::mem::take(&mut cur));}} else {cur.push(c)}
     }
@@ -101,7 +101,7 @@ fn plugin_list() {
         }
     }
     if !any { println!("  No plugins installed yet."); }
-    println!("Commands: :plugins install FILE.DEF|FILE.RUST · :plugins enable NAME · :plugins disable NAME · :plugins run NAME [ARGS]");
+    println!("Commands: :plugins install FILE.DEF|FILE.rs · :plugins enable NAME · :plugins disable NAME · :plugins run NAME [ARGS]");
 }
 fn install_rust_plugin(raw: &str) -> Result<String, String> {
     let source = PathBuf::from(raw.trim_matches('"')).canonicalize().map_err(|e| format!("Cannot read plugin path: {e}"))?;
@@ -125,14 +125,15 @@ fn install_rust_plugin(raw: &str) -> Result<String, String> {
         fs::copy(source, &dest).map_err(|e| e.to_string())?;
         return Ok(format!("{name}.def (portable DEF)"));
     }
-    if ext != "rust" { return Err("DefCode Full accepts .DEF and .RUST plugins. Python .PY plugins belong to DefCode Lite.".into()); }
+    if ext != "rs" && ext != "rust" { return Err("DefCode Full accepts .DEF and .RUST plugins. Python .PY plugins belong to DefCode Lite.".into()); }
     let dest = if cfg!(windows) { dir.join(format!("{raw_name}.exe")) } else { dir.join(&raw_name) };
     if dest.exists() { return Err(format!("Plugin {raw_name} already exists.")); }
-    let temp = env::temp_dir().join(format!("defcode-plugin-{raw_name}.rs"));
-    fs::copy(&source, &temp).map_err(|e| e.to_string())?;
-    let output = Command::new("rustc").arg("--edition=2021").arg(&temp).arg("-o").arg(&dest).output()
+    println!("Compile the reviewed Rust source? Type COMPILE to confirm.");
+    let mut confirmation = String::new();
+    io::stdin().read_line(&mut confirmation).map_err(|error| error.to_string())?;
+    if confirmation.trim() != "COMPILE" { return Err("Compilation cancelled.".into()); }
+    let output = Command::new("rustc").arg("--edition=2021").arg("--crate-name").arg(raw_name.replace('-', "_")).arg(&source).arg("-o").arg(&dest).output()
         .map_err(|e| format!("Rust compiler unavailable: {e}"))?;
-    let _ = fs::remove_file(&temp);
     if !output.status.success() {
         let _ = fs::remove_file(&dest);
         return Err(String::from_utf8_lossy(&output.stderr).to_string());
@@ -178,7 +179,7 @@ fn rust_plugin_command(args: &[String]) {
         "enable" if args.len() >= 2 => match set_rust_plugin_enabled(&args[1], true) { Ok(()) => println!("{} enabled.", args[1]), Err(e) => eprintln!("{e}") },
         "disable" if args.len() >= 2 => match set_rust_plugin_enabled(&args[1], false) { Ok(()) => println!("{} disabled.", args[1]), Err(e) => eprintln!("{e}") },
         "run" if args.len() >= 2 => { let code = run_rust_plugin(&args[1..]); if code != 0 { eprintln!("Plugin exited with code {code}."); } },
-        _ => println!("Usage: :plugins [list|install FILE.DEF|FILE.RUST|enable NAME|disable NAME|run NAME [ARGS]]"),
+        _ => println!("Usage: :plugins [list|install FILE.DEF|FILE.rs|enable NAME|disable NAME|run NAME [ARGS]]"),
     }
 }
 fn add_def_context(prompt: &str) -> String {
@@ -199,37 +200,20 @@ fn add_def_context(prompt: &str) -> String {
     if additions.is_empty() { prompt.to_string() } else { format!("{prompt}\n\nEnabled DEF plugin context:\n{}", additions.join("\n\n")) }
 }
 
-fn logo() {
-    println!("████████████████████████\n████████████████████████\n████████████████████████\n█████  ██████████  ████████\n█████  ██████████  ████████\n█████  ██████████  ████████\n█████  ██████████  ████████\n████████████████████████\n████████████████████████\n████████████████████████\n████████████████████████\n████████████████████████");
-    println!("                         DefCode");
-}
-fn render(theme: Theme, history: &[String], attached: &[String]) {
-    let (fg,muted,accent,reset)=match theme {Theme::Dark=>("\x1b[97m","\x1b[90m","\x1b[96m","\x1b[0m"),Theme::Light=>("\x1b[30m","\x1b[90m","\x1b[34m","\x1b[0m")};
-    print!("\x1b[2J\x1b[H");
-    println!("{fg}┌──────────────────────────────────────────────────────────────────────────────┐{reset}");
-    println!("{fg}│ {accent}DefCode{fg}  ·  Rust Full 0.1.9                                  [ {} ] │{reset}",if theme==Theme::Dark{"DARK"}else{"LIGHT"});
-    println!("{fg}├──────────────────────┬───────────────────────────────────────────────────────┤{reset}");
-    println!("{fg}│ {accent}{}{fg}             │ {accent}{} - GitHub: github.com/larpewryipewr/defcode{fg}       │{reset}",tr("history"),tr("welcome"));
-    println!("{fg}│                      │ {muted}Telegram: defc0de_0 · https://defcode.nekoweb.org/{fg}│{reset}");
-    if history.is_empty() {println!("{fg}│  {muted}{}             │{fg}                                                       │{reset}",tr("empty"));}
-    for item in history.iter().rev().take(7).rev() {
-        let short=if item.chars().count()>68 {format!("{}…",item.chars().take(67).collect::<String>())} else {item.clone()};
-        println!("{fg}│  {short:<20}│                                                       │{reset}");
+fn render(theme: Theme, attached: &[String]) {
+    let accent = if theme == Theme::Dark { "\x1b[96m" } else { "\x1b[34m" };
+    println!("\n{accent}DefCode Full\x1b[0m  /  Rust {VERSION}");
+    println!("{}", tr("help"));
+    if !attached.is_empty() {
+        println!("{} ({})", tr("attached"), attached.len());
+        for path in attached { println!("  {path}"); }
     }
-    println!("{fg}├──────────────────────┴───────────────────────────────────────────────────────┤{reset}");
-    println!("{fg}│ {accent}{}: {muted}{} {fg}│{reset}",tr("attached"),if attached.is_empty(){"—".to_string()}else{attached.join(", ")});
-    println!("{fg}└──────────────────────────────────────────────────────────────────────────────┘{reset}");
-    let _=io::stdout().flush();
 }
 fn run_repl()->i32 {
     let mut theme=if env::var("DEFCODE_THEME").map(|v|v.eq_ignore_ascii_case("light")).unwrap_or(false){Theme::Light}else{Theme::Dark};
     let mut history:Vec<String>=Vec::new(); let mut attachments:Vec<String>=Vec::new();
-    logo();
-    println!("{} · GitHub: github.com/larpewryipewr/defcode · Telegram: defc0de_0 · https://defcode.nekoweb.org/",tr("welcome"));
-    println!("Attach text, images and videos with :attach PATH. Video frames require FFmpeg.");
-    println!("{}",tr("help"));
+    render(theme, &attachments);
     loop {
-        render(theme,&history,&attachments);
         print!("\x1b[1;36mDefCode › \x1b[0m");
         if io::stdout().flush().is_err(){return 1}
         let mut line=String::new(); match io::stdin().read_line(&mut line){Ok(0)=>return 0,Ok(_)=>{},Err(e)=>{eprintln!("{e}");return 1}}
@@ -241,18 +225,32 @@ fn run_repl()->i32 {
             "quit"|"exit"|"q"=>return 0,
             "help"=>println!("{}",tr("help")),
             "attach"=>{
-                if args.is_empty(){println!("Usage: :attach PATH (quote paths containing spaces)");continue}
-                let p=PathBuf::from(args.join(" ")).expand_home();
-                if !p.exists(){eprintln!("Attachment path does not exist: {}",p.display());continue}
-                attachments.push(p.to_string_lossy().to_string());
-                println!("{}: {}",tr("attached"),p.display());
+                let mut raw = normalized.split_once(char::is_whitespace).map(|(_, p)| p.trim()).unwrap_or("").to_owned();
+                if raw.is_empty() {
+                    print!("File paths: ");
+                    let _ = io::stdout().flush();
+                    if io::stdin().read_line(&mut raw).is_err() { continue; }
+                    raw = raw.trim().to_owned();
+                }
+                let paths = if PathBuf::from(&raw).expand_home().exists() && !raw.is_empty() {
+                    vec![raw]
+                } else { parse_words(&raw) };
+                for path in paths {
+                    let p = PathBuf::from(path).expand_home();
+                    if p.exists() {
+                        println!("{}: {}", tr("attached"), p.display());
+                        attachments.push(p.to_string_lossy().into_owned());
+                    } else { eprintln!("Missing attachment: {}", p.display()); }
+                }
             },
             "clear-attachments"|"detach"=>{attachments.clear();println!("Attachments cleared.");},
-            "theme"=>{if let Some(v)=args.first(){theme=if v.eq_ignore_ascii_case("light"){Theme::Light}else{Theme::Dark};}},
+            "theme"=>{if let Some(v)=args.first(){theme=if v.eq_ignore_ascii_case("light"){Theme::Light}else{Theme::Dark};render(theme, &attachments);}},
             "model"|"mode"=>{
                 if args.is_empty(){println!("Usage: :{name} VALUE");continue}
                 let mut call=vec!["config".into(),"set".into(),if name=="model"{"model".into()}else{"mode".into()}];call.extend(args.iter().cloned());call_engine(&call);
             },
+            "history"=>{for item in &history {println!("{item}");}},
+            "key"=>{call_engine(&["key".into()]);},
             "settings"|"config"=>{call_engine(&["setup".into()]);},
             "pluginmenu"=>{rust_plugin_command(&[]);},
             "plugins"|"plugin"=>{rust_plugin_command(args);},
@@ -261,12 +259,21 @@ fn run_repl()->i32 {
             "agent"=>{let mut call=vec!["agent".into()];call.extend(args.iter().cloned());call_engine(&call);},
             "create"=>{let mut call=vec!["create".into()];call.extend(args.iter().cloned());call_engine(&call);},
             "update"=>{call_engine(&["update".into()]);},
+            "free"|"offline"|"usage"|"limits"|"models"|"memory"|"doctor"|"version"|"marketplace"|"diff"|"mcp"=>{
+                let mut call=vec![name];call.extend(args.iter().cloned());call_engine(&call);
+            },
+            "ask"|"plan"|"review"|"fix" if !args.is_empty()=>{
+                let mut call=vec!["ask".into(), "--stream".into(), "--interaction".into(), name, args.join(" ")];
+                for path in &attachments {call.push("--attach".into());call.push(path.clone());}
+                if call_engine(&call) == 0 { attachments.clear(); }
+            },
             "chat"=>{call_engine(&["chat".into()]);},
             _=>{
                 println!("{}",tr("thinking"));
-                let mut call=vec!["ask".into(),add_def_context(input)];
+                let mut call=vec!["ask".into(),"--stream".into(),add_def_context(input)];
                 for path in &attachments {call.push("--attach".into());call.push(path.clone());}
                 let code=call_engine(&call);
+                if code == 0 { attachments.clear(); }
                 history.push(format!("> {input}"));
                 if code!=0 {println!("DefCode returned exit code {code}");}
             }

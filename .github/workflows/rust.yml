@@ -19,23 +19,17 @@ jobs:
       - name: Build Rust terminal UI
         run: cargo build --release
         working-directory: rust
-      - name: Install Linux packaging tools
+      - name: Package Full for Linux
         run: |
-          cargo install cargo-deb --locked
-          cargo install cargo-generate-rpm --locked
-      - name: Build .deb
-        run: cargo deb
-        working-directory: rust
-      - name: Build .rpm
-        run: cargo generate-rpm
-        working-directory: rust
+          sudo apt-get update
+          sudo apt-get install -y rpm squashfs-tools cpio
+          bash scripts/package-linux.sh full 0.2.5 packages rust/target/release/defcode-rs
       - uses: actions/upload-artifact@v4
         with:
           name: defcode-rust-linux
           path: |
             rust/target/release/defcode-rs
-            rust/target/debian/*.deb
-            rust/target/generate-rpm/*.rpm
+            packages/*
           if-no-files-found: error
 
   windows-exe:

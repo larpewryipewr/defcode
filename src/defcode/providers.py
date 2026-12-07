@@ -5,11 +5,14 @@ from __future__ import annotations
 import base64
 import json
 import os
+import time
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from defcode.config import MODE_LIMITS
+from defcode.free_ai import GatewayError, events, gateway_request, request
+from defcode.credentials import saved_key
 
 
 class ProviderError(RuntimeError):
@@ -117,29 +120,95 @@ def _api_key(config: dict[str, Any]) -> str:
             value = os.environ.get(fallback, "")
             if value:
                 break
-    if not value and str(config.get("provider", "")) in {"openai-compatible", "custom-openai", "custom-anthropic"}:
+    if not value:
+        value = saved_key(config)
+    if not value and str(config.get("provider", "")) in {"openai-compatible", "lm-studio", "custom-openai", "custom-anthropic"}:
         return ""
     if not value:
         alternatives = fallback_names.get(env_name, ())
         suffix = " or " + " or ".join(alternatives) if alternatives else ""
-        raise ProviderError(f"API key is not configured. Set {env_name}{suffix} in the environment.")
+        raise ProviderError(f"API key is not configured. Set {env_name}{suffix} in the environment or save it with :key.")
     return value
 
 
-def complete(config: dict[str, Any], messages: list[dict[str, str]], system_prompt: str, images: list[Any] | None = None, *, return_metadata: bool = False) -> str | tuple[str, dict[str, int | None]]:
+def model_catalog(config):
+    protocol = config["protocol"]
+    base_url = config["base_url"].rstrip("/")
+    try:
+        if protocol == "free":
+            with gateway_request(config, "/v1/models") as response:
+                return json.load(response)
+        if protocol == "ollama":
+            key_env = str(config.get("api_key_env", "")).strip()
+            key = (os.environ.get(key_env) or saved_key(config)) if key_env else ""
+            with request(base_url + "/api/tags", token=key, timeout=config["timeout"]) as response:
+                return {"data": [{"id": item["name"]} for item in json.load(response)["models"]]}
+        key = _api_key(config)
+        if protocol == "anthropic":
+            headers = {"x-api-key": key, "anthropic-version": "2023-06-01"}
+            reply = request(base_url + "/v1/models", timeout=config["timeout"], headers=headers)
+        else:
+            reply = request(base_url + "/models", token=key, timeout=config["timeout"])
+        with reply:
+            return {"data": [{"id": item["id"]} for item in json.load(reply)["data"]]}
+    except (GatewayError, ValueError, OSError, TypeError, KeyError) as exc:
+        raise ProviderError(str(exc)) from exc
+
+
+def _free_complete(config, messages, system_prompt, images, max_tokens, on_delta, on_model, return_metadata):
+    if images:
+        raise ProviderError("DefCode Free AI currently accepts text attachments only.")
+    payload = {"model": config.get("model") or "auto", "max_tokens": max_tokens,
+               "messages": [{"role": "system", "content": system_prompt}, *messages]}
+    try:
+        try:
+            response = gateway_request(config, "/v1/chat/completions", payload)
+        except GatewayError as exc:
+            if exc.status not in {502, 503, 504}:
+                raise
+            time.sleep(0.5)
+            response = gateway_request(config, "/v1/chat/completions", payload)
+        with response:
+            selected = response.headers.get("X-DefCode-Model")
+            if selected and on_model:
+                on_model(selected)
+            answer, usage = [], {}
+            for event in events(response):
+                if event == b"[DONE]":
+                    return _finish("".join(answer), {"usage": usage}, return_metadata, "openai")
+                chunk = json.loads(event)
+                if chunk.get("error"):
+                    raise ProviderError(chunk["error"]["message"])
+                if chunk.get("usage"):
+                    usage = chunk["usage"]
+                for choice in chunk.get("choices", []):
+                    delta = choice.get("delta", {}).get("content")
+                    if delta:
+                        answer.append(delta)
+                        if on_delta:
+                            on_delta(delta)
+        raise ProviderError("The Free AI stream ended before completion.")
+    except (GatewayError, ValueError, OSError, TypeError, KeyError) as exc:
+        raise ProviderError(f"Free AI: {exc}") from exc
+
+
+def complete(config: dict[str, Any], messages: list[dict[str, str]], system_prompt: str, images: list[Any] | None = None, *, return_metadata: bool = False, on_delta=None, on_model=None) -> str | tuple[str, dict[str, int | None]]:
     provider = str(config.get("provider", "ollama"))
     protocol = str(config.get("protocol", "ollama"))
     model = str(config.get("model", "")).strip()
-    if not model:
+    if not model and protocol != "free":
         raise ProviderError("Model is not set. Use :model MODEL_NAME or open :settings.")
     image_list = images or []
     max_tokens = MODE_LIMITS.get(str(config.get("mode", "Medium")), 2048)
     timeout = int(config.get("timeout", 180))
     base_url = str(config.get("base_url", "")).rstrip("/")
 
+    if protocol == "free":
+        return _free_complete(config, messages, system_prompt, image_list, max_tokens, on_delta, on_model, return_metadata)
+
     if protocol == "ollama":
         key_env = str(config.get("api_key_env", "")).strip()
-        key = os.environ.get(key_env, "") if key_env else ""
+        key = (os.environ.get(key_env) or saved_key(config)) if key_env else ""
         headers = {"Content-Type": "application/json"}
         if key:
             headers["Authorization"] = f"Bearer {key}"

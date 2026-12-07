@@ -45,10 +45,11 @@ if ($Version) {
     # The Atom feed is used instead of the REST API: it is not subject to the anonymous API rate limit.
     $feed = (Invoke-WebRequest -Uri "https://github.com/$Repo/releases.atom" -UseBasicParsing).Content
     $tags = [regex]::Matches($feed, 'releases/tag/([^"<]+)') | ForEach-Object { $_.Groups[1].Value }
-    $latestTag = $tags | Where-Object { $_ -match $TagPattern } | Select-Object -First 1
+    $latestTag = $tags | Where-Object { ($_ -match $TagPattern) -or ($_ -match '^v0\.2\.[0-9]+$') } | Select-Object -First 1
     if (-not $latestTag) { throw "Could not find a published DefCode $Label release." }
     $Version = ($latestTag -replace '^v', '') -replace '-(gui|rust)$', ''
 }
+if ($Version -match '^0\.2\.') { $Suffix = "" }
 $Tag = "v$Version$Suffix"
 Write-Host "Installing DefCode $Label $Version ($Tag) to $InstallDir"
 
