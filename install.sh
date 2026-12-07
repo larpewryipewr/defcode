@@ -1,15 +1,17 @@
 #!/bin/sh
 # DefCode installer for Linux, macOS, FreeBSD and other Unix-like systems.
-set -e
+set -eu
 
-REPO_ARCHIVE="https://github.com/larpewryipewr/defcode/archive/refs/heads/main.tar.gz"
+SOURCE_REF="${DEFCODE_REF:-main}"
+case "$SOURCE_REF" in *[!a-zA-Z0-9._/-]*) echo "Invalid DEFCODE_REF" >&2; exit 1 ;; esac
+REPO_ARCHIVE="https://github.com/larpewryipewr/defcode/archive/${SOURCE_REF}.tar.gz"
 DATA_HOME="$HOME/.local/share"
-if [ -n "$XDG_DATA_HOME" ]; then DATA_HOME="$XDG_DATA_HOME"; fi
+if [ -n "${XDG_DATA_HOME:-}" ]; then DATA_HOME="$XDG_DATA_HOME"; fi
 INSTALL_DIR="$DATA_HOME/defcode"
-if [ -n "$DEFCODE_HOME" ]; then INSTALL_DIR="$DEFCODE_HOME"; fi
+if [ -n "${DEFCODE_HOME:-}" ]; then INSTALL_DIR="$DEFCODE_HOME"; fi
 VENV_DIR="$INSTALL_DIR/venv"
 BIN_DIR="$HOME/.local/bin"
-if [ -n "$DEFCODE_BIN_DIR" ]; then BIN_DIR="$DEFCODE_BIN_DIR"; fi
+if [ -n "${DEFCODE_BIN_DIR:-}" ]; then BIN_DIR="$DEFCODE_BIN_DIR"; fi
 LAUNCHER="$BIN_DIR/defcode"
 
 say() { printf '%s\n' "$*"; }
@@ -46,7 +48,7 @@ if [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/pyproject.toml" ]; then
     say "Using local DefCode source: $SOURCE_DIR"
 else
     command -v tar >/dev/null 2>&1 || die "The tar command is required."
-    TEMP_DIR=$(mktemp -d "/tmp/defcode-install.XXXXXX") || die "Could not create a temporary directory."
+    TEMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/defcode-install.XXXXXX") || die "Could not create a temporary directory."
     ARCHIVE="$TEMP_DIR/defcode.tar.gz"
     if command -v curl >/dev/null 2>&1; then
         curl -fL --retry 2 "$REPO_ARCHIVE" -o "$ARCHIVE" || die "Could not download DefCode from GitHub."
@@ -98,6 +100,7 @@ say "$DONE"
 say "$NEXT"
 say "  defcode setup"
 say "  defcode doctor"
+say "  defcode free access"
 say ""
 say "$VIDEO"
 say "$RUST"

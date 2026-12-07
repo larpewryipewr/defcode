@@ -22,7 +22,7 @@ from defcode import __version__
 from defcode.credentials import store_key, saved_key
 from defcode.attachments import AttachmentBundle, load_attachments
 from defcode.config import MODE_LIMITS, PROVIDER_PRESETS, config_dir, load_config, save_config, set_provider, set_setting
-from defcode.free_ai import GatewayError, gateway_request
+from defcode.free_ai import GatewayError, INVITATION_URL, gateway_request
 from defcode.memory import context as memory_context, memory, project_path
 from defcode.marketplace import SITE, catalog, install_def
 from defcode.mcp_client import manage as manage_mcp
@@ -440,6 +440,7 @@ DefCode Lite commands (all command prefixes work: :, / and !):
   :clear-attachments                    Empty the attachment queue
   :key                                  Save the provider API key or gateway invitation
   :free [URL], :offline [MODEL]         Select Free AI or Ollama
+  :free access                         Get an invitation and setup steps
   :models, :usage, :limits              Inspect the Free AI gateway
   :ask, :plan, :fix, :review PROMPT      Select a focused interaction
   :memory [list|set|enable|disable|delete]  Manage local project notes
@@ -561,7 +562,17 @@ def _extension(config, command, args, *, machine=False):
                     percentage = 100 * quota["used"] / quota["limit"]
                     print(f"{window}: {percentage:.1f}% · {quota['remaining']:,} tokens remaining · resets in {remaining // 3600}h {remaining // 60 % 60}m")
         elif command in {"free", "offline"}:
+            if command == "free" and (not args or args == ["access"]):
+                print(f"Apply for DefCode Free AI: {INVITATION_URL}")
+                print("After approval, run defcode free GATEWAY_URL and defcode key.")
+                if args == ["access"]:
+                    return 0
+            previous_url = config.get("base_url") if config.get("provider") == "defcode-free" else None
+            previous_model = config.get("model") if previous_url is not None else None
             set_provider(config, "defcode-free" if command == "free" else "ollama")
+            if command == "free" and previous_url is not None and not args:
+                config["base_url"] = previous_url
+                config["model"] = previous_model or "auto"
             if args:
                 set_setting(config, "base_url" if command == "free" else "model", args[0])
             elif command == "offline":

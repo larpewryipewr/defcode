@@ -26,6 +26,8 @@ Terminate HTTPS at a reverse proxy without buffering SSE responses. Use the same
 
 ## Connect
 
+[Apply for a DefCode Free AI invitation](https://def-code-join.base44.app/). After approval, use the gateway URL and your personal invitation from Def Group. Run `defcode free access` or `defcode-rs free access` to see the link again.
+
 ```sh
 defcode free https://your-gateway.example
 defcode key
@@ -46,6 +48,6 @@ SQLite serializes reservations across concurrent requests. The gateway holds est
 
 ## Availability and cost
 
-On 7 December 2026 the OpenRouter catalog advertised `deepseek/deepseek-v4-flash` and `qwen/qwen4-35b-a3b`. It did not advertise `deepseek/deepseek-v4-flash-latest`. Runtime availability can change.
+The gateway prefers `z-ai/glm-5.3-flash`, `deepseek/deepseek-v4-flash-0731`, then `qwen/qwen4-35b-a3b` in automatic mode, among models currently advertised by OpenRouter. All three appeared in the catalog on 7 December 2026. Older exact IDs remain selectable if advertised.
 
-Listed input/output prices were USD 0.09/0.18 and USD 0.06/0.36 per million tokens respectively, excluding extras. At 20 million tokens, the output-only estimate is USD 3.60 or 7.20 per user per week, and around USD 360–720 per week for 100 fully used accounts. One 900K output-only window costs up to USD 0.324 at those rates. Confirm prices, provider terms and available funding before a public launch. At present, Free AI accepts text, including extracted text from supported files.
+For the original DeepSeek Flash and Qwen models, previously listed input/output prices were USD 0.09/0.18 and USD 0.06/0.36 per million tokens respectively, excluding extras. At 20 million tokens, the output-only estimate is USD 3.60 or 7.20 per user per week, and around USD 360–720 per week for 100 fully used accounts. One 900K output-only window costs up to USD 0.324 at those rates. Confirm prices, provider terms and available funding before a public launch. At present, Free AI accepts text, including extracted text from supported files.

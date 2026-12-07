@@ -92,7 +92,7 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(result["five_hours"]["used"], 11)
         self.assertEqual(result["week"]["used"], 11)
         with gateway_request(config, "/v1/models") as response:
-            self.assertEqual(json.load(response)["unavailable"], [MODELS[1]])
+            self.assertEqual(json.load(response)["unavailable"], [model for model in MODELS if model not in {MODELS[0], MODELS[2]}])
         with self.assertRaises(GatewayError) as error:
             gateway_request(config, "/v1/chat/completions",
                             {"model": MODELS[1], "messages": [{"role": "user", "content": "Test"}]})

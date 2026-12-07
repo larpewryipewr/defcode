@@ -8,10 +8,13 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from defcode.credentials import saved_key
 
+INVITATION_URL = "https://def-code-join.base44.app/"
 MODELS = (
+    "z-ai/glm-5.3-flash",
+    "deepseek/deepseek-v4-flash-0731",
+    "qwen/qwen4-35b-a3b",
     "deepseek/deepseek-v4-flash",
     "deepseek/deepseek-v4-flash-latest",
-    "qwen/qwen4-35b-a3b",
 )
 
 
@@ -70,6 +73,11 @@ def gateway_request(config, path, data=None):
     config = dict(config, base_url=config["base_url"] or os.environ.get("DEFCODE_FREE_URL", ""))
     url = config["base_url"].strip().rstrip("/")
     if not url:
-        raise GatewayError("Set the Free AI gateway URL in settings or DEFCODE_FREE_URL.")
+        raise GatewayError(f"Request an invitation at {INVITATION_URL} and set the gateway URL with defcode free URL.")
     token = os.environ.get(config["api_key_env"]) or saved_key(config)
-    return request(url + path, token=token, data=data, timeout=config["timeout"])
+    try:
+        return request(url + path, token=token, data=data, timeout=config["timeout"])
+    except GatewayError as exc:
+        if exc.status in {401, 403}:
+            raise GatewayError(f"{exc} Apply at {INVITATION_URL} or update your invitation with defcode key.", exc.status) from exc
+        raise

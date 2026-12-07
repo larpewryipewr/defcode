@@ -1,5 +1,6 @@
 # DefCode 0.2.5 — Free Intelligence Update
 
+- Link the invitation portal from CLI, Desktop, Mobile, and release notes. Prefer the verified GLM 5.3 Flash, DeepSeek V4 Flash 0731, and Qwen model IDs.
 - Add a hosted OpenRouter gateway with provisioned invitations, streaming text, catalog discovery, exact usage reconciliation and SQLite quotas.
 - Add native Desktop onboarding, session history, theme and credential settings, server quota indicators and dialogs, model switching, and cancellation.
 - Add endpoint-scoped key storage for gateway invitations, local project notes and DEFCODE.md context, and Ask, Plan, Review and Debug interactions.

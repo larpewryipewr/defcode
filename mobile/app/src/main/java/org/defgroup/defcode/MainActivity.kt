@@ -2,6 +2,7 @@ package org.defgroup.defcode
 
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.speech.RecognizerIntent
@@ -116,6 +117,14 @@ class MainActivity : ComponentActivity() {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     FilterChip(free, { free = true; url = ""; model = "auto"; secret = ""; usage = null }, { Text("Free AI") })
                                     FilterChip(!free, { free = false; url = ""; model = ""; secret = ""; usage = null }, { Text("Own API") })
+                                }
+                                if (free) {
+                                    TextButton({
+                                        runCatching {
+                                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://def-code-join.base44.app/")))
+                                        }.onFailure { status = "Could not open the invitation page." }
+                                    }) { Text("Get a Free AI invitation") }
+                                    Text("After approval, enter your gateway URL and invitation.")
                                 }
                                 OutlinedTextField(url, { url = it; usage = null }, label = { Text("HTTPS API URL") }, singleLine = true)
                                 OutlinedTextField(model, { model = it }, label = { Text("Model ID") }, singleLine = true)

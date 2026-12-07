@@ -431,6 +431,10 @@ impl DefCodeApp {
         ui.label(self.tr("model"));
         ui.add(egui::TextEdit::singleline(&mut self.settings.model).desired_width(430.0).hint_text("e.g. openai/gpt-4o-mini"));
         ui.add_space(8.0);
+        if self.settings.provider == "defcode-free" {
+            ui.hyperlink_to("Request a Free AI invitation", "https://def-code-join.base44.app/");
+            ui.small("After approval, enter the gateway URL and invitation below.");
+        }
         ui.label("API endpoint");
         ui.add(egui::TextEdit::singleline(&mut self.settings.base_url).desired_width(520.0));
         ui.add_space(8.0);
@@ -442,8 +446,9 @@ impl DefCodeApp {
         });
         ui.add_space(8.0);
         ui.add_space(12.0);
-        ui.label(format!("{} · {}", self.tr("key"), self.settings.api_key_env));
-        ui.add(egui::TextEdit::singleline(&mut self.key_input).password(true).desired_width(430.0).hint_text("sk-…"));
+        let key_label = if self.settings.provider == "defcode-free" { "Gateway invitation" } else { self.tr("key") };
+        ui.label(format!("{key_label} · {}", self.settings.api_key_env));
+        ui.add(egui::TextEdit::singleline(&mut self.key_input).password(true).desired_width(430.0).hint_text(key_label));
         if ui.add(lime_button(self.tr("save"))).clicked() && self.save_settings() {
             self.usage = serde_json::Value::Null;
             self.models.truncate(1);

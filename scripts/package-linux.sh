@@ -169,7 +169,7 @@ chmod 755 "$APPDIR/AppRun"
 TOOL="${APPIMAGETOOL:-}"
 if [ -z "$TOOL" ]; then
   TOOL="$WORK/appimagetool"
-  curl -fsSL -o "$TOOL" \
+  curl -fsSL --retry 3 -o "$TOOL" \
     "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
   chmod +x "$TOOL"
 fi
@@ -192,4 +192,12 @@ else
 fi
 cmp "$MAIN_BIN" "$CHECK/rpm/usr/bin/$CMD"
 [ -x "$CHECK/rpm/usr/bin/$CMD" ]
+mkdir -p "$CHECK/appimage"
+(cd "$CHECK/appimage" && "$APPIMAGE_FILE" --appimage-extract >/dev/null)
+cmp "$MAIN_BIN" "$CHECK/appimage/squashfs-root/usr/bin/$CMD"
+if [ -n "$EXTRA_BIN" ]; then
+  cmp "$EXTRA_BIN" "$CHECK/deb/usr/bin/defcode-pet"
+  cmp "$EXTRA_BIN" "$CHECK/rpm/usr/bin/defcode-pet"
+  cmp "$EXTRA_BIN" "$CHECK/appimage/squashfs-root/usr/bin/defcode-pet"
+fi
 echo "built: $(basename "$DEB_FILE") $(basename "$OUT_DIR/$BASE-x86_64.rpm") $(basename "$APPIMAGE_FILE")"
