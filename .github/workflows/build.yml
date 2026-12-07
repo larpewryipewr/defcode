@@ -1,67 +1,44 @@
-name: Build binaries
+name: Collect verified Apple Silicon packages
 
-on:
-  pull_request:
-  workflow_dispatch:
-    inputs:
-      draft:
-        description: Create or refresh the private v0.2.5 release draft
-        type: boolean
-        default: false
+on: workflow_dispatch
 
 permissions:
-  contents: read
-
-concurrency:
-  group: defcode-distribution-${{ github.ref }}
-  cancel-in-progress: false
+  actions: read
+  contents: write
 
 jobs:
-  packages:
-    uses: ./.github/workflows/release.yml
-  draft:
-    if: always() && github.event_name == 'workflow_dispatch' && inputs.draft
-    needs: packages
+  collect:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
         with:
-          path: release-assets
-          pattern: distribution-*
-          merge-multiple: true
-      - name: Validate release asset set
-        id: assets
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd release-assets
-          missing=()
-          for name in DefCode-{GUI,Full,Lite}-Windows.exe DefCode-Pet-Windows.exe                       DefCode-{GUI,Full,Lite}-0.2.5-amd64.deb                       DefCode-{GUI,Full,Lite}-0.2.5-x86_64.rpm                       DefCode-{GUI,Full,Lite}-0.2.5-x86_64.AppImage                       DefCode-GUI-0.2.5-macOS-{X64,ARM64}.pkg                       DefCode-Mobile-0.1.0.apk; do
-            if [ ! -s "$name" ]; then missing+=("$name"); fi
-          done
-          if [ "${#missing[@]}" -ne 0 ]; then
-            printf '::warning::Draft incomplete. Missing verified asset %s\n' "${missing[@]}"
-            echo "complete=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "complete=true" >> "$GITHUB_OUTPUT"
-          fi
-          shopt -s nullglob
-          assets=(DefCode-*)
-          test "${#assets[@]}" -gt 0
-          sha256sum "${assets[@]}" > SHA256SUMS.txt
-      - name: Prepare one draft release
+          fetch-depth: 0
+      - name: Verify identical macOS inputs
         env:
           GH_TOKEN: ${{ github.token }}
-          COMPLETE: ${{ steps.assets.outputs.complete }}
         run: |
-          if gh release view v0.2.5 --json isDraft,targetCommitish,assets > release-state; then
-            jq -e --arg sha "$GITHUB_SHA" --arg complete "$COMPLETE" '
-              .isDraft and (.targetCommitish == $sha or (.assets | length) == 0 or $complete == "true")' release-state
-            gh release edit v0.2.5 --target "$GITHUB_SHA" --notes-file docs/release-0.2.5.md
-            gh release upload v0.2.5 release-assets/* --clobber
-          else
-            gh release create v0.2.5 release-assets/* --target "$GITHUB_SHA"               --title 'DefCode 0.2.5 — Free Intelligence Update' --notes-file docs/release-0.2.5.md --draft
-          fi
+          source_sha="$(gh run view 47779608973 --json headSha --jq .headSha)"
+          target_sha="$(gh release view v0.2.5 --json targetCommitish --jq .targetCommitish)"
+          test "$source_sha" = 206bc9ce74add6d4ec8b317e99abb2260dade4ff
+          test "$target_sha" = 832398dade40cbf4654d1b0983923e8158076af4
+          test "$(gh release view v0.2.5 --json isDraft --jq .isDraft)" = true
+          git diff --exit-code "$source_sha" "$target_sha" -- src rust desktop pyproject.toml scripts .github/workflows/release.yml LICENSE
+          gh run view 47779608973 --json jobs | jq -e 'any(.jobs[]; .name == "packages / desktop (macos-15, ARM64)" and .conclusion == "success")'
+      - uses: actions/download-artifact@v4
+        with:
+          name: distribution-macos-15-ARM64
+          path: apple-silicon
+          run-id: 47779608973
+          github-token: ${{ github.token }}
+      - name: Add verified assets to the existing draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd apple-silicon
+          files=(DefCode-GUI-0.2.5-macOS-ARM64.pkg DefCode-Full-macOS-ARM64 DefCode-Lite-macOS-ARM64)
+          for name in "${files[@]}"; do test -s "$name"; done
+          gh release download v0.2.5 --pattern SHA256SUMS.txt
+          sed -i '/macOS-ARM64\(\.pkg\)\?$/d' SHA256SUMS.txt
+          sha256sum "${files[@]}" >> SHA256SUMS.txt
+          gh release upload v0.2.5 "${files[@]}" SHA256SUMS.txt --clobber
