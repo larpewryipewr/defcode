@@ -51,4 +51,4 @@ if (Test-Path $PetExe) {
     $PetDesktop.Save()
 }
 
-Write-Host "DefCode GUI 0.1.9 installed. Shortcuts created in Start Menu and Desktop. DefCode Pet is included." -ForegroundColor Green
+Write-Host "DefCode GUI 0.2.5 installed. Shortcuts created in Start Menu and Desktop. DefCode Pet is included." -ForegroundColor Green

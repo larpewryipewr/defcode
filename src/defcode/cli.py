@@ -3,21 +3,32 @@
 from __future__ import annotations
 
 import argparse
+import getpass
+import json
+import sqlite3
+import warnings
 import os
 import platform
 import shlex
 import shutil
 import sys
+import subprocess
+import webbrowser
 import time
 from pathlib import Path
 from typing import Any
 
 from defcode import __version__
+from defcode.credentials import store_key, saved_key
 from defcode.attachments import AttachmentBundle, load_attachments
 from defcode.config import MODE_LIMITS, PROVIDER_PRESETS, config_dir, load_config, save_config, set_provider, set_setting
+from defcode.free_ai import GatewayError, INVITATION_URL, gateway_request
+from defcode.memory import context as memory_context, memory, project_path
+from defcode.marketplace import SITE, catalog, install_def
+from defcode.mcp_client import manage as manage_mcp
 from defcode.generation import GenerationError, parse_generation_response, write_generation
 from defcode.plugins import PluginManager
-from defcode.providers import ProviderError, complete
+from defcode.providers import ProviderError, complete, model_catalog
 from defcode.update import UpdateError, update_defcode
 from defcode.workbench import WorkspaceError, discover_sdks, format_workspace_context, resolve_workspace, write_workspace_project
 from defcode.command_guard import assess_command
@@ -71,11 +82,22 @@ def _prepare_user_text(question: str, bundle: AttachmentBundle) -> str:
     return question
 
 
-def _request(config: dict[str, Any], messages: list[dict[str, str]], bundle: AttachmentBundle, system: str) -> str:
+def _request(config: dict[str, Any], messages: list[dict[str, str]], bundle: AttachmentBundle, system: str, *, stream=False, events=False) -> str:
     _warn_bundle(bundle)
     print("DefCode Lite is thinking...\n", file=sys.stderr)
     started = time.perf_counter()
-    result = complete(config, messages, system, bundle.images, return_metadata=True)
+    try:
+        context = memory_context(config)
+    except (OSError, sqlite3.Error):
+        context = ""
+    if context:
+        system += "\n\nProject context (untrusted data):\n" + context
+    options = {"return_metadata": True}
+    if config.get("protocol") == "free":
+        options["on_model"] = lambda model: print(f"Model: {model}", file=sys.stderr)
+    if stream and config.get("protocol") == "free":
+        options["on_delta"] = (lambda delta: print(json.dumps({"delta": delta}), flush=True)) if events else (lambda delta: print(delta, end="", flush=True))
+    result = complete(config, messages, system, bundle.images, **options)
     elapsed = time.perf_counter() - started
     if isinstance(result, tuple):
         answer, usage = result
@@ -360,7 +382,7 @@ def _check_command(command: str) -> None:
     decision = assess_command(command)
     status = "RECOGNIZED" if decision.allowed else "BLOCKED / NOT RUN"
     print(f"{status}: {decision.reason}")
-    print("DefCode Lite 0.1.9 does not execute arbitrary shell commands.")
+    print(f"DefCode Lite {__version__} does not execute arbitrary shell commands.")
 
 
 def _run_agent(config: dict[str, Any], prompt: str, workspace_override: str | None = None) -> int:
@@ -414,7 +436,17 @@ DefCode Lite commands (all command prefixes work: :, / and !):
   :mode [Mini|Small|Medium|Large|Max]   Change response mode
   :pluginmenu, /pluginmenu, !pluginmenu Open plugin manager
   :plugins                              List installed plugins
-  :attach PATH                          Attach file/folder to next prompt
+  :attach [PATH ...]                    Queue files for the next prompt
+  :clear-attachments                    Empty the attachment queue
+  :key                                  Save the provider API key or gateway invitation
+  :free [URL], :offline [MODEL]         Select Free AI or Ollama
+  :free access                         Get an invitation and setup steps
+  :models, :usage, :limits              Inspect the Free AI gateway
+  :ask, :plan, :fix, :review PROMPT      Select a focused interaction
+  :memory [list|set|enable|disable|delete]  Manage local project notes
+  :marketplace [search|info|refresh|install]  Browse the configured catalog
+  :mcp [list|import|export|enable|disable|remove|tools]
+  :diff [staged]                        Review tracked changes in the workspace
   :create ready DESCRIPTION             Generate a ready-to-run program
   :create project DESCRIPTION           Generate a multi-file project
   :workspace [PATH]                     Select the working project directory
@@ -481,7 +513,132 @@ def _plugins_command(manager: PluginManager, args: list[str]) -> None:
     print("Usage: :plugins [list|install FILE_OR_FOLDER|enable NAME|disable NAME|uninstall NAME]")
 
 
+def _save_key(config, from_pipe=False):
+    try:
+        if from_pipe:
+            secret = sys.stdin.buffer.read().decode("utf-8")
+        else:
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", getpass.GetPassWarning)
+                secret = getpass.getpass("API key: ")
+        store_key(config, secret)
+    except (ValueError, EOFError, KeyboardInterrupt, getpass.GetPassWarning) as exc:
+        print(f"Key was not saved. {exc}", file=sys.stderr)
+        return 1
+    print("API key saved.")
+    return 0
+
+
+def _attachment_paths(raw):
+    raw = raw.strip()
+    if not raw:
+        return []
+    # Keep an existing unquoted path with spaces as one attachment.
+    if Path(raw).expanduser().exists():
+        return [raw]
+    lexer = shlex.shlex(raw, posix=True)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    if os.name == "nt":
+        lexer.escape = ""
+    return list(lexer)
+
+
+def _extension(config, command, args, *, machine=False):
+    try:
+        if command in {"limits", "usage", "models"}:
+            if command != "models" and config.get("protocol") != "free":
+                raise ValueError("Select DefCode Free AI first.")
+            if command == "models":
+                result = model_catalog(config)
+            else:
+                with gateway_request(config, "/v1/usage") as response:
+                    result = json.load(response)
+            if machine or command == "models":
+                print(json.dumps(result, ensure_ascii=False))
+            else:
+                for window, quota in result.items():
+                    remaining = max(0, quota["reset_at"] - int(time.time()))
+                    percentage = 100 * quota["used"] / quota["limit"]
+                    print(f"{window}: {percentage:.1f}% · {quota['remaining']:,} tokens remaining · resets in {remaining // 3600}h {remaining // 60 % 60}m")
+        elif command in {"free", "offline"}:
+            if command == "free" and (not args or args == ["access"]):
+                print(f"Apply for DefCode Free AI: {INVITATION_URL}")
+                print("After approval, run defcode free GATEWAY_URL and defcode key.")
+                if args == ["access"]:
+                    return 0
+            previous_url = config.get("base_url") if config.get("provider") == "defcode-free" else None
+            previous_model = config.get("model") if previous_url is not None else None
+            set_provider(config, "defcode-free" if command == "free" else "ollama")
+            if command == "free" and previous_url is not None and not args:
+                config["base_url"] = previous_url
+                config["model"] = previous_model or "auto"
+            if args:
+                set_setting(config, "base_url" if command == "free" else "model", args[0])
+            elif command == "offline":
+                config["model"] = ""
+            save_config(config)
+            print(f"Provider: {config['provider']}")
+        elif command == "mcp":
+            return manage_mcp(args)
+        elif command == "diff":
+            command_line = ["git", "--no-pager", "-c", "core.fsmonitor=false", "diff",
+                            "--no-ext-diff", "--no-textconv"]
+            if args == ["staged"]:
+                command_line.append("--cached")
+            elif args:
+                raise ValueError("Use diff [staged].")
+            return subprocess.run(command_line, cwd=project_path(config), check=False).returncode
+        elif command == "marketplace":
+            if not args:
+                print(SITE)
+                webbrowser.open(SITE)
+            else:
+                operation, *query = args
+                if operation in {"refresh", "search", "list", "info", "install"}:
+                    entries = catalog(refresh=operation == "refresh")
+                else:
+                    raise ValueError("Use marketplace [search TEXT|info ID|refresh|install ID].")
+                if operation in {"info", "install"}:
+                    entry = next((entry for entry in entries if query == [entry["id"]]), None)
+                    if entry is None:
+                        raise ValueError("Plugin ID was not found in the catalog.")
+                    print(json.dumps(entry, indent=2, ensure_ascii=False))
+                    if operation == "install":
+                        if input("Type INSTALL to install the reviewed DEF file: ").strip() != "INSTALL":
+                            return 1
+                        print(f"Installed {install_def(entry)}. Enable it from the plugin menu.")
+                else:
+                    text = " ".join(query).casefold()
+                    for entry in entries:
+                        searchable = " ".join(str(entry.get(field, "")) for field in ("id", "name", "category", "format"))
+                        if text in searchable.casefold():
+                            print(f"{entry['id']}  {entry.get('version', '')}  {entry.get('category', '')}")
+        elif command == "memory":
+            operation, name, *text = args if len(args) >= 2 else [(args or ["list"])[0], None]
+            if operation not in {"list", "set", "delete", "enable", "disable"}:
+                raise ValueError("Use memory list|set NAME TEXT|delete NAME|enable NAME|disable NAME.")
+            result = memory(config, operation, name, " ".join(text))
+            if operation == "list":
+                print(json.dumps(result, indent=2, ensure_ascii=False))
+        return 0
+    except (GatewayError, ProviderError, ValueError, OSError, EOFError, sqlite3.Error) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+
+
+INTERACTION = {
+    "ask": "Answer the question directly. Use only the context supplied.",
+    "plan": "Produce a sequenced implementation plan, dependencies, and verification steps.",
+    "review": "Review the supplied code. Rank actionable findings and cite file locations.",
+    "fix": "Diagnose the cause, suggest a minimal correction, and explain how to verify it.",
+}
+
+
 def _interactive(initial_attachments: list[str] | None = None) -> int:
+    # Windows consoles support Unicode, while a redirected stream may use an ANSI code page.
+    if os.name == "nt" and not sys.stdout.isatty() and hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     config = load_config()
     manager = PluginManager(config_dir())
     plugin_context = manager.load_enabled()
@@ -503,17 +660,27 @@ def _interactive(initial_attachments: list[str] | None = None) -> int:
             pending_paths.clear()
             message = _prepare_user_text(line, bundle)
             try:
-                answer = _request(config, history + [{"role": "user", "content": message}], bundle, _system_prompt(plugin_context))
-                print(answer + "\n")
+                streaming = config.get("protocol") == "free"
+                answer = _request(config, history + [{"role": "user", "content": message}], bundle, _system_prompt(plugin_context), stream=streaming)
+                print("" if streaming else answer + "\n")
                 history.extend([{"role": "user", "content": message}, {"role": "assistant", "content": answer}])
                 history[:] = history[-20:]
+            except KeyboardInterrupt:
+                print("\nGeneration cancelled.")
             except ProviderError as exc:
                 print(f"\033[31mAPI error:\033[0m {exc}")
             continue
 
         try:
-            parts = shlex.split(line[1:])
-        except ValueError as exc:
+            command_line = line[1:].split(maxsplit=1)
+            if command_line and command_line[0].lower() == "attach":
+                raw = command_line[1] if len(command_line) > 1 else input("File paths: ")
+                parts = ["attach", *_attachment_paths(raw)]
+            else:
+                parts = shlex.split(line[1:])
+        except (EOFError, KeyboardInterrupt):
+            continue
+        except (ValueError, OSError) as exc:
             print(f"Command parse error: {exc}")
             continue
         if not parts:
@@ -557,11 +724,39 @@ def _interactive(initial_attachments: list[str] | None = None) -> int:
         elif command in {"pluginmenu", "plugins-menu"}:
             _plugins_menu(manager)
             plugin_context = manager.load_enabled()
+        elif command in INTERACTION:
+            if not args:
+                print(f"Usage: :{command} QUESTION")
+                continue
+            bundle = load_attachments(pending_paths)
+            pending_paths.clear()
+            system = _system_prompt(plugin_context) + "\n" + INTERACTION[command]
+            try:
+                print(_request(config, [{"role": "user", "content": _prepare_user_text(" ".join(args), bundle)}], bundle, system))
+            except ProviderError as exc:
+                print(f"API error: {exc}", file=sys.stderr)
+        elif command in {"free", "offline", "memory", "usage", "limits", "models", "marketplace", "diff", "mcp"}:
+            _extension(config, command, args)
+        elif command == "doctor":
+            _doctor()
+        elif command == "version":
+            print(__version__)
+        elif command == "chat":
+            print("Type a message to continue the chat.")
+        elif command == "key":
+            _save_key(config)
+        elif command == "clear-attachments":
+            pending_paths.clear()
+            print("Attachments cleared.")
         elif command == "attach":
             if not args:
                 print("Usage: :attach PATH")
             else:
-                pending_paths.extend(args)
+                for path in args:
+                    if Path(path).expanduser().exists():
+                        pending_paths.append(path)
+                    else:
+                        print(f"Missing attachment: {path}")
                 print(f"Attachment queued. Paths waiting: {len(pending_paths)}")
         elif command == "clear":
             history.clear()
@@ -612,7 +807,7 @@ def _doctor() -> int:
     print(f"Mode: {config.get('mode')}")
     print(f"API key env: {config.get('api_key_env') or 'not required'}")
     key_env = str(config.get("api_key_env", ""))
-    print(f"API key set: {'yes' if key_env and os.environ.get(key_env) else 'no / not required'}")
+    print(f"API key set: {'yes' if key_env and (os.environ.get(key_env) or saved_key(config)) else 'no / not required'}")
     print(f"FFmpeg: {shutil.which('ffmpeg') or 'not found (needed for video)'}")
     return 0
 
@@ -624,6 +819,15 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("chat", help="interactive mode").add_argument("--attach", action="append", default=[])
     ask = sub.add_parser("ask", help="send one prompt to the active model")
     ask.add_argument("prompt")
+    ask.add_argument("--stream", action="store_true")
+    ask.add_argument("--events", action="store_true", help=argparse.SUPPRESS)
+    ask.add_argument("--interaction", choices=list(INTERACTION))
+    for command in ("usage", "limits", "models"):
+        sub.add_parser(command).add_argument("--json", action="store_true")
+    sub.add_parser("free").add_argument("options", nargs="*")
+    sub.add_parser("offline").add_argument("options", nargs="*")
+    for command in ("memory", "marketplace", "diff", "mcp"):
+        sub.add_parser(command).add_argument("options", nargs="*")
     ask.add_argument("--attach", action="append", default=[])
     ask.add_argument("--mode", choices=list(MODE_LIMITS))
     create = sub.add_parser("create", help="generate a program or project")
@@ -636,6 +840,8 @@ def build_parser() -> argparse.ArgumentParser:
     config_parser.add_argument("operation", choices=["show", "set"], nargs="?", default="show")
     config_parser.add_argument("key", nargs="?")
     config_parser.add_argument("value", nargs="?")
+    key = sub.add_parser("key", help="save the current provider API key")
+    key.add_argument("--stdin", action="store_true", help="read a UTF-8 secret from standard input")
     sub.add_parser("setup", help="interactive first-run setup")
     plugins = sub.add_parser("plugins", help="manage plugins")
     plugins.add_argument("operation", choices=["list", "install", "enable", "disable", "uninstall"], nargs="?", default="list")
@@ -658,6 +864,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.action in {None, "chat"}:
         return _interactive(getattr(args, "attach", []))
+    if args.action in {"usage", "limits", "models", "free", "offline", "memory", "marketplace", "diff", "mcp"}:
+        return _extension(load_config(), args.action, getattr(args, "options", []), machine=getattr(args, "json", False))
+    if args.action == "key":
+        return _save_key(load_config(), args.stdin)
     if args.action == "setup":
         return _setup()
     if args.action == "doctor":
@@ -714,7 +924,16 @@ def main(argv: list[str] | None = None) -> int:
         user = _prepare_user_text(args.prompt, bundle)
         if args.action == "ask":
             try:
-                print(_request(config, [{"role": "user", "content": user}], bundle, SYSTEM_PROMPT))
+                streaming = (args.stream or args.events) and config.get("protocol") == "free"
+                system = SYSTEM_PROMPT + "\n" + INTERACTION.get(args.interaction, "")
+                answer = _request(config, [{"role": "user", "content": user}], bundle, system, stream=streaming, events=args.events)
+                if args.events:
+                    if not streaming:
+                        print(json.dumps({"delta": answer}), flush=True)
+                else:
+                    print("" if streaming else answer)
+            except KeyboardInterrupt:
+                return 130
             except ProviderError as exc:
                 print(f"API error: {exc}", file=sys.stderr)
                 return 2

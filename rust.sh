@@ -3,7 +3,7 @@
 set -eu
 
 REPO="https://github.com/larpewryipewr/defcode.git"
-INSTALL_HOME="${DEFCODE_HOME:-$HOME/.local/share/defcode}"
+INSTALL_HOME="${DEFCODE_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/defcode}"
 BIN_DIR="${DEFCODE_BIN_DIR:-$HOME/.local/bin}"
 TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/defcode-rust.XXXXXX")"
 cleanup() { rm -rf "$TEMP_DIR"; }
@@ -21,19 +21,19 @@ else
         printf '%s\n' "Git is required to download DefCode source."
         exit 1
     fi
-    git clone --depth 1 "$REPO" "$TEMP_DIR/defcode"
+    git clone --depth 1 --branch "${DEFCODE_REF:-main}" "$REPO" "$TEMP_DIR/defcode"
     SOURCE_DIR="$TEMP_DIR/defcode"
 fi
 
-if ! command -v defcode >/dev/null 2>&1 && [ -f "$SOURCE_DIR/install.sh" ]; then
+if [ -z "${DEFCODE_ENGINE:-}" ] && [ ! -x "$INSTALL_HOME/venv/bin/defcode" ] && ! command -v defcode >/dev/null 2>&1; then
     printf '%s\n' "DefCode Python engine not detected; installing the engine first..."
     sh "$SOURCE_DIR/install.sh"
 fi
 
 mkdir -p "$BIN_DIR" "$INSTALL_HOME/rust"
-cargo build --manifest-path "$SOURCE_DIR/rust/Cargo.toml" --release
+cargo build --manifest-path "$SOURCE_DIR/rust/Cargo.toml" --release --locked --target-dir "$TEMP_DIR/target"
 
-install -m 755 "$SOURCE_DIR/rust/target/release/defcode-rs" "$INSTALL_HOME/rust/defcode-rs"
+install -m 755 "$TEMP_DIR/target/release/defcode-rs" "$INSTALL_HOME/rust/defcode-rs"
 if [ -n "${DEFCODE_ENGINE:-}" ]; then
     ENGINE="$DEFCODE_ENGINE"
 elif [ -x "$INSTALL_HOME/venv/bin/defcode" ]; then
@@ -52,8 +52,8 @@ exec "$INSTALL_HOME/rust/defcode-rs" "\$@"
 EOF
 chmod 755 "$BIN_DIR/defcode-rs"
 
-printf '\nDefCode Rust UI 0.1.9 installed: %s\n' "$BIN_DIR/defcode-rs"
-printf '%s\n' "The Python engine is required for model requests."
+printf '\nDefCode Full installed: %s\n' "$BIN_DIR/defcode-rs"
+printf '%s\n' "For a Free AI invitation, run: defcode-rs free access"
 case ":$PATH:" in
     *":$BIN_DIR:"*) ;;
     *) printf 'Add %s to PATH before running defcode-rs.\n' "$BIN_DIR" ;;

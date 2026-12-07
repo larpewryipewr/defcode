@@ -8,9 +8,14 @@ import sys
 from pathlib import Path
 from typing import Any
 
-MODE_LIMITS = {"Mini": 512, "Small": 1024, "Medium": 2048, "Large": 4096, "Max": 8192}
+MODE_LIMITS = {"Mini": 512, "Small": 1024, "Medium": 2048, "Large": 4096, "Max": 8192, "Normal": 2048, "Pro": 4096}
 
 PROVIDER_PRESETS: dict[str, dict[str, str]] = {
+    "defcode-free": {"label": "DefCode Free AI", "protocol": "free", "base_url": "", "api_key_env": "DEFCODE_FREE_TOKEN"},
+    "deepseek": {"label": "DeepSeek", "protocol": "openai", "base_url": "https://api.deepseek.com", "api_key_env": "DEEPSEEK_API_KEY"},
+    "gemini": {"label": "Google Gemini", "protocol": "openai", "base_url": "https://generativelanguage.googleapis.com/v1beta/openai", "api_key_env": "GEMINI_API_KEY"},
+    "qwen": {"label": "Qwen · DashScope International", "protocol": "openai", "base_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "api_key_env": "DASHSCOPE_API_KEY"},
+    "lm-studio": {"label": "LM Studio", "protocol": "openai", "base_url": "http://localhost:1234/v1", "api_key_env": "LM_STUDIO_API_KEY"},
     "ollama": {"label": "Ollama · local models", "protocol": "ollama", "base_url": "http://localhost:11434", "api_key_env": ""},
     "openai": {"label": "OpenAI API · ChatGPT models", "protocol": "openai", "base_url": "https://api.openai.com/v1", "api_key_env": "OPENAI_API_KEY"},
     "anthropic": {"label": "Claude Platform", "protocol": "anthropic", "base_url": "https://api.anthropic.com", "api_key_env": "ANTHROPIC_API_KEY"},
@@ -88,6 +93,8 @@ def set_provider(data: dict[str, Any], provider: str) -> dict[str, Any]:
     data["protocol"] = preset["protocol"]
     data["api_key_env"] = preset["api_key_env"]
     data["custom_provider_name"] = ""
+    if key == "defcode-free":
+        data["model"] = "auto"
     return data
 
 
@@ -148,7 +155,7 @@ def set_setting(data: dict[str, Any], key: str, value: str) -> dict[str, Any]:
     if key == "mode":
         found = next((name for name in MODE_LIMITS if name.lower() == value.lower()), None)
         if found is None:
-            raise ValueError("mode: Mini, Small, Medium, Large or Max")
+            raise ValueError("mode: " + ", ".join(MODE_LIMITS))
         value = found
     elif key == "timeout":
         number = int(value)
@@ -157,8 +164,8 @@ def set_setting(data: dict[str, Any], key: str, value: str) -> dict[str, Any]:
         data[key] = number
         return data
     elif key == "protocol":
-        if value not in {"openai", "anthropic", "ollama"}:
-            raise ValueError("protocol: openai, anthropic or ollama")
+        if value not in {"openai", "anthropic", "ollama", "free"}:
+            raise ValueError("protocol: openai, anthropic, ollama or free")
     elif key == "api_key_env":
         if value and not all(ch.isalnum() or ch == "_" for ch in value):
             raise ValueError("API key environment variable must contain only letters, numbers and underscores.")

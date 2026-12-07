@@ -1,6 +1,6 @@
 # DefCode Full Rust Terminal UI 0.1.9
 
-The Rust frontend provides a split terminal layout with a history column and chat panel, a compact ASCII face mark, system-locale translations (English, Russian, Dutch, German, Spanish and French), and dark/light themes.
+The Rust frontend provides a transcript that stays in terminal scrollback, a :history command, system-locale translations (English, Russian, Dutch, German, Spanish and French), and dark/light themes.
 
 It delegates AI requests and attachment processing to the DefCode Python engine using argument arrays; it does not interpret chat text as shell commands or invoke a command shell.
 
@@ -24,7 +24,8 @@ cargo build --release
 
 ## Commands
 
-- :attach PATH — queue a file or image/video for the next prompt. Quote paths with spaces.
+- :attach [PATH ...] — queue one or more files for the next prompt. Quote each path containing spaces. Omit the paths to enter them on the next line.
+- :key — save a key in the system credential store for the configured provider and endpoint.
 - :clear-attachments — remove queued attachments.
 - :theme dark / :theme light — switch terminal theme.
 - :model ID, :mode MODE, :settings, :pluginmenu, :sdk, :workspace PATH, :agent DESCRIPTION, :update, :help, :quit.

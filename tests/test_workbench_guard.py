@@ -1,4 +1,5 @@
 import os
+import tomllib
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,8 +13,9 @@ from defcode.workbench import WorkspaceError, format_workspace_context, resolve_
 
 
 class Release015Tests(unittest.TestCase):
-    def test_version_is_015(self):
-        self.assertEqual(__version__, "0.1.7")
+    def test_version_matches_package(self):
+        manifest = Path(__file__).resolve().parents[1] / "pyproject.toml"
+        self.assertEqual(__version__, tomllib.loads(manifest.read_text(encoding="utf-8"))["project"]["version"])
 
     def test_provider_presets(self):
         for name in ("ollama", "openai", "anthropic", "glm", "openrouter", "kimi", "openai-compatible", "custom-openai"):

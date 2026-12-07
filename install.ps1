@@ -6,7 +6,7 @@ $ErrorActionPreference = "Stop"
 $culture = if ($env:LC_ALL) { $env:LC_ALL } elseif ($env:LANG) { $env:LANG } else { (Get-Culture).Name }
 $lang = if ($culture -match "^ru") { "ru" } elseif ($culture -match "^nl") { "nl" } elseif ($culture -match "^de") { "de" } elseif ($culture -match "^es") { "es" } elseif ($culture -match "^fr") { "fr" } else { "en" }
 $nextLabel = @{en="Next steps:";ru="Следующие шаги:";nl="Volgende stappen:";de="Nächste Schritte:";es="Siguientes pasos:";fr="Étapes suivantes :"}[$lang]
-$doneLabel = @{en="DefCode Lite 0.1.9 installed successfully.";ru="DefCode Lite 0.1.9 успешно установлен.";nl="DefCode Lite 0.1.9 is succesvol geïnstalleerd.";de="DefCode Lite 0.1.9 wurde erfolgreich installiert.";es="DefCode Lite 0.1.9 se instaló correctamente.";fr="DefCode Lite 0.1.9 installé avec succès."}[$lang]
+$doneLabel = @{en="DefCode Lite 0.2.5 installed successfully.";ru="DefCode Lite 0.2.5 успешно установлен.";nl="DefCode Lite 0.2.5 is succesvol geïnstalleerd.";de="DefCode Lite 0.2.5 wurde erfolgreich installiert.";es="DefCode Lite 0.2.5 se instaló correctamente.";fr="DefCode Lite 0.2.5 installé avec succès."}[$lang]
 $RepoArchive = "https://github.com/larpewryipewr/defcode/archive/refs/heads/main.zip"
 $InstallDir = if ($env:DEFCODE_HOME) { $env:DEFCODE_HOME } else { Join-Path $env:LOCALAPPDATA "DefCode" }
 $VenvDir = Join-Path $InstallDir "venv"

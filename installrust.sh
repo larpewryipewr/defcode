@@ -10,14 +10,19 @@ if ! command -v cargo >/dev/null 2>&1; then
   echo "Rust/Cargo is required. Install Rust from https://rustup.rs/ and retry." >&2; exit 1
 fi
 if [ -d "$WORK_DIR/.git" ]; then
+  if [ -n "${DEFCODE_REF:-}" ]; then
+    echo "DEFCODE_REF requires a fresh DEFCODE_SOURCE_DIR so the existing checkout keeps its branch and edits." >&2
+    exit 1
+  fi
   git -C "$WORK_DIR" pull --ff-only
 else
   mkdir -p "$(dirname "$WORK_DIR")"
-  git clone --depth 1 "$REPO" "$WORK_DIR"
+  git clone --depth 1 --branch "${DEFCODE_REF:-main}" "$REPO" "$WORK_DIR"
 fi
 cd "$WORK_DIR"
 sh ./install.sh
 sh ./rust.sh
+printf '%s\n' "Free AI: defcode-rs free access"
 LANG_TAG="${LC_ALL:-${LC_MESSAGES:-${LANG:-en}}}"
 case "$LANG_TAG" in
   ru*) echo "Интерфейс DefCode Rust установлен. Запуск: ~/.local/bin/defcode-rs" ;;

@@ -1,32 +1,66 @@
 name: Build binaries
 
 on:
+  pull_request:
   workflow_dispatch:
-  push:
-    tags: ["v*"]
+    inputs:
+      draft:
+        description: Create or refresh the private v0.2.5 release draft
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: defcode-distribution-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            artifact: defcode-linux
-          - os: windows-latest
-            artifact: defcode-windows
-          - os: macos-latest
-            artifact: defcode-macos
-    runs-on: ${{ matrix.os }}
+  packages:
+    uses: ./.github/workflows/release.yml
+  draft:
+    if: github.event_name == 'workflow_dispatch' && inputs.draft
+    needs: packages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/download-artifact@v4
         with:
-          python-version: "3.12"
-      - run: python -m pip install --upgrade pip pyinstaller
-      - run: python -m pip install .
-      - run: pyinstaller --onefile --name defcode scripts/defcode_entry.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.artifact }}
-          path: dist/defcode*
+          path: release-assets
+          pattern: distribution-*
+          merge-multiple: true
+      - name: Verify the full release and generate checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          install -m 755 get-defcode.sh release-assets/get-defcode.sh
+          git archive --prefix=defcode-0.2.5/ --format=tar.gz -o release-assets/DefCode-0.2.5-source.tar.gz HEAD
+          cd release-assets
+          expected=(
+            DefCode-{GUI,Full,Lite}-Windows.exe DefCode-Pet-Windows.exe
+            DefCode-{GUI,Full,Lite}-0.2.5-amd64.deb
+            DefCode-{GUI,Full,Lite}-0.2.5-x86_64.rpm
+            DefCode-{GUI,Full,Lite}-0.2.5-x86_64.AppImage
+            DefCode-GUI-0.2.5-macOS-{X64,ARM64}.pkg
+            DefCode-{Full,Lite}-macOS-{X64,ARM64}
+            DefCode-Mobile-0.1.0.apk DefCode-0.2.5-Windows-X64.zip
+            DefCode-0.2.5-Linux-X64.tar.gz DefCode-0.2.5-source.tar.gz get-defcode.sh
+          )
+          for name in "${expected[@]}"; do
+            test -s "$name" || { echo "::error::Missing artifact $name"; exit 1; }
+          done
+          sha256sum "${expected[@]}" > SHA256SUMS.txt
+      - name: Prepare one draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v0.2.5 --json isDraft,targetCommitish,assets > release-state; then
+            jq -e '.isDraft' release-state
+            gh release upload v0.2.5 release-assets/* --clobber
+            gh release edit v0.2.5 --target "$GITHUB_SHA" --notes-file docs/release-0.2.5.md
+          else
+            gh release create v0.2.5 release-assets/* --target "$GITHUB_SHA"               --title 'DefCode 0.2.5 — Free Intelligence Update' --notes-file docs/release-0.2.5.md --draft
+          fi
