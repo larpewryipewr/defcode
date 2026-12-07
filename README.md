@@ -10,6 +10,10 @@ DefCode is an AI coding assistant by Def Group, powered by AI and released under
 - [Marketplace integration contract and legacy plugin formats](docs/marketplace.md)
 - [Contributing and testing](CONTRIBUTING.md)
 
+## [Releases](https://github.com/larpewryipewr/defcode/releases) - Desktop GUI, Desktop Core, Desktop Lite, Mobile
+
+Linux · Windows · macOS · Android
+
 The following sections document the existing 0.1.9 distribution as well as compatible commands.
 
 <table><tr><td align="center"><img src="assets/defcode-dark.svg" alt="DefCode dark logo" width="420"></td><td align="center"><img src="assets/defcode-light.svg" alt="DefCode light logo" width="420"></td></tr></table>
