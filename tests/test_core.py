@@ -7,7 +7,7 @@ from defcode.generation import GenerationError, parse_generation_response, safe_
 
 class DefCodeCoreTests(unittest.TestCase):
     def test_modes_cover_mini_to_max(self):
-        self.assertEqual(list(MODE_LIMITS), ["Mini", "Small", "Medium", "Large", "Max"])
+        self.assertEqual(list(MODE_LIMITS), ["Mini", "Small", "Medium", "Large", "Max", "Normal", "Pro"])
         self.assertGreater(MODE_LIMITS["Max"], MODE_LIMITS["Mini"])
 
     def test_config_validation(self):

@@ -1,5 +1,5 @@
 pkgname=defcode-full
-pkgver=0.1.9
+pkgver=0.2.5
 pkgrel=1
 pkgdesc="DefCode Full native Rust terminal client"
 arch=('x86_64' 'aarch64')
@@ -7,7 +7,7 @@ url="https://github.com/larpewryipewr/defcode"
 license=('custom')
 depends=('glibc' 'gcc-libs' 'python')
 makedepends=('rust' 'git')
-source=("defcode::git+https://github.com/larpewryipewr/defcode.git#tag=v0.1.9-rust")
+source=("defcode::git+https://github.com/larpewryipewr/defcode.git#tag=v0.2.5")
 sha256sums=('SKIP')
 
 build() {

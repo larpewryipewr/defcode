@@ -113,7 +113,7 @@ mkdir -p "$RPM_TOP"/{BUILD,RPMS,SPECS,SRPMS,BUILDROOT}
   echo "Version: $VERSION"
   echo "Release: 1"
   echo "Summary: $SUMMARY"
-  echo "License: Proprietary"
+  echo "License: MIT"
   echo "URL: $URL"
   echo "BuildArch: x86_64"
   echo "AutoReqProv: no"

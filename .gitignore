@@ -12,3 +12,6 @@ defcode-output/
 .env
 rust/target/
 desktop/target/
+mobile/.gradle/
+mobile/**/build/
+mobile/local.properties

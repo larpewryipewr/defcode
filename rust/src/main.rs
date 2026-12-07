@@ -4,7 +4,7 @@ use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
-const VERSION: &str = "0.1.9";
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Clone, Copy, PartialEq)]
 enum Lang { En, Ru, Nl, De, Es, Fr }
@@ -101,7 +101,7 @@ fn plugin_list() {
         }
     }
     if !any { println!("  No plugins installed yet."); }
-    println!("Commands: :plugins install FILE.DEF|FILE.RUST · :plugins enable NAME · :plugins disable NAME · :plugins run NAME [ARGS]");
+    println!("Commands: :plugins install FILE.DEF|FILE.rs · :plugins enable NAME · :plugins disable NAME · :plugins run NAME [ARGS]");
 }
 fn install_rust_plugin(raw: &str) -> Result<String, String> {
     let source = PathBuf::from(raw.trim_matches('"')).canonicalize().map_err(|e| format!("Cannot read plugin path: {e}"))?;
@@ -125,14 +125,15 @@ fn install_rust_plugin(raw: &str) -> Result<String, String> {
         fs::copy(source, &dest).map_err(|e| e.to_string())?;
         return Ok(format!("{name}.def (portable DEF)"));
     }
-    if ext != "rust" { return Err("DefCode Full accepts .DEF and .RUST plugins. Python .PY plugins belong to DefCode Lite.".into()); }
+    if ext != "rs" && ext != "rust" { return Err("DefCode Full accepts .DEF and .RUST plugins. Python .PY plugins belong to DefCode Lite.".into()); }
     let dest = if cfg!(windows) { dir.join(format!("{raw_name}.exe")) } else { dir.join(&raw_name) };
     if dest.exists() { return Err(format!("Plugin {raw_name} already exists.")); }
-    let temp = env::temp_dir().join(format!("defcode-plugin-{raw_name}.rs"));
-    fs::copy(&source, &temp).map_err(|e| e.to_string())?;
-    let output = Command::new("rustc").arg("--edition=2021").arg(&temp).arg("-o").arg(&dest).output()
+    println!("Compile the reviewed Rust source? Type COMPILE to confirm.");
+    let mut confirmation = String::new();
+    io::stdin().read_line(&mut confirmation).map_err(|error| error.to_string())?;
+    if confirmation.trim() != "COMPILE" { return Err("Compilation cancelled.".into()); }
+    let output = Command::new("rustc").arg("--edition=2021").arg("--crate-name").arg(raw_name.replace('-', "_")).arg(&source).arg("-o").arg(&dest).output()
         .map_err(|e| format!("Rust compiler unavailable: {e}"))?;
-    let _ = fs::remove_file(&temp);
     if !output.status.success() {
         let _ = fs::remove_file(&dest);
         return Err(String::from_utf8_lossy(&output.stderr).to_string());
@@ -178,7 +179,7 @@ fn rust_plugin_command(args: &[String]) {
         "enable" if args.len() >= 2 => match set_rust_plugin_enabled(&args[1], true) { Ok(()) => println!("{} enabled.", args[1]), Err(e) => eprintln!("{e}") },
         "disable" if args.len() >= 2 => match set_rust_plugin_enabled(&args[1], false) { Ok(()) => println!("{} disabled.", args[1]), Err(e) => eprintln!("{e}") },
         "run" if args.len() >= 2 => { let code = run_rust_plugin(&args[1..]); if code != 0 { eprintln!("Plugin exited with code {code}."); } },
-        _ => println!("Usage: :plugins [list|install FILE.DEF|FILE.RUST|enable NAME|disable NAME|run NAME [ARGS]]"),
+        _ => println!("Usage: :plugins [list|install FILE.DEF|FILE.rs|enable NAME|disable NAME|run NAME [ARGS]]"),
     }
 }
 fn add_def_context(prompt: &str) -> String {
@@ -258,10 +259,18 @@ fn run_repl()->i32 {
             "agent"=>{let mut call=vec!["agent".into()];call.extend(args.iter().cloned());call_engine(&call);},
             "create"=>{let mut call=vec!["create".into()];call.extend(args.iter().cloned());call_engine(&call);},
             "update"=>{call_engine(&["update".into()]);},
+            "free"|"offline"|"usage"|"limits"|"models"|"memory"|"doctor"|"version"=>{
+                let mut call=vec![name];call.extend(args.iter().cloned());call_engine(&call);
+            },
+            "ask"|"plan"|"review"|"fix" if !args.is_empty()=>{
+                let mut call=vec!["ask".into(), "--stream".into(), "--interaction".into(), name, args.join(" ")];
+                for path in &attachments {call.push("--attach".into());call.push(path.clone());}
+                if call_engine(&call) == 0 { attachments.clear(); }
+            },
             "chat"=>{call_engine(&["chat".into()]);},
             _=>{
                 println!("{}",tr("thinking"));
-                let mut call=vec!["ask".into(),add_def_context(input)];
+                let mut call=vec!["ask".into(),"--stream".into(),add_def_context(input)];
                 for path in &attachments {call.push("--attach".into());call.push(path.clone());}
                 let code=call_engine(&call);
                 if code == 0 { attachments.clear(); }

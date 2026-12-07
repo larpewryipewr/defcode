@@ -1,0 +1,75 @@
+"""Client and wire format for the DefCode Free AI gateway."""
+
+import json
+import os
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+from defcode.credentials import saved_key
+
+MODELS = (
+    "deepseek/deepseek-v4-flash",
+    "deepseek/deepseek-v4-flash-latest",
+    "qwen/qwen4-35b-a3b",
+)
+
+
+class GatewayError(RuntimeError):
+    def __init__(self, message, status=None):
+        super().__init__(message)
+        self.status = status
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def request(url, *, token="", data=None, timeout=60):
+    address = urlsplit(url)
+    local = address.hostname in {"localhost", "127.0.0.1", "::1"}
+    if (address.scheme != "https" and not (local and address.scheme == "http")) or address.username or address.password:
+        raise GatewayError("Use an HTTPS API endpoint or loopback HTTP.")
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    payload = json.dumps(data, ensure_ascii=False).encode() if data is not None else None
+    try:
+        return build_opener(NoRedirect()).open(Request(url, data=payload, headers=headers), timeout=timeout)
+    except HTTPError as exc:
+        with exc:
+            try:
+                message = json.loads(exc.read(65536))["error"]["message"]
+            except (ValueError, KeyError, TypeError):
+                message = "Request rejected"
+        raise GatewayError(f"HTTP {exc.code}: {message}", exc.code) from None
+    except (URLError, OSError):
+        raise GatewayError("Could not reach the API.") from None
+
+
+def events(response):
+    """Read SSE records, accepting multi-line data and ignoring comments."""
+    data = []
+    size = 0
+    while line := response.readline(262145):
+        size += len(line)
+        if size > 262144:
+            raise GatewayError("API sent an oversized event.")
+        line = line.rstrip(b"\r\n")
+        if not line:
+            if data:
+                yield b"\n".join(data)
+                data.clear()
+            size = 0
+        elif line.startswith(b"data:"):
+            data.append(line[5:].lstrip(b" "))
+
+
+def gateway_request(config, path, data=None):
+    config = dict(config, base_url=config["base_url"] or os.environ.get("DEFCODE_FREE_URL", ""))
+    url = config["base_url"].strip().rstrip("/")
+    if not url:
+        raise GatewayError("Set the Free AI gateway URL in settings or DEFCODE_FREE_URL.")
+    token = os.environ.get(config["api_key_env"]) or saved_key(config)
+    return request(url + path, token=token, data=data, timeout=config["timeout"])

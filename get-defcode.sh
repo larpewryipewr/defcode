@@ -62,9 +62,10 @@ else
     # The Atom feed is used instead of the REST API: it is not subject to the anonymous API rate limit.
     VERSION="$(curl -fsSL "https://github.com/$REPO/releases.atom" \
         | grep -o 'releases/tag/[^"]*' | sed 's#.*/##' \
-        | grep -E "$TAG_RE" | head -n 1 | sed 's/^v//; s/-gui$//; s/-rust$//')" || true
+        | grep -E "(^v0\.2\.[0-9]+$|$TAG_RE)" | head -n 1 | sed 's/^v//; s/-gui$//; s/-rust$//')" || true
     [ -n "$VERSION" ] || die "could not find a published DefCode $LABEL release"
 fi
+case "$VERSION" in 0.2.*) TAG_SUFFIX="";; esac
 TAG="v$VERSION$TAG_SUFFIX"
 BASE_URL="https://github.com/$REPO/releases/download/$TAG"
 say "Installing DefCode $LABEL $VERSION ($TAG)"
@@ -131,12 +132,16 @@ Linux)
     ;;
 Darwin)
     if [ "$EDITION" = "gui" ]; then
+        case "$(uname -m)" in arm64) MAC_ARCH=ARM64 ;; *) MAC_ARCH=X64 ;; esac
         ASSET="DefCode-GUI-$VERSION.pkg"
+        [ -n "$TAG_SUFFIX" ] || ASSET="DefCode-GUI-$VERSION-macOS-$MAC_ARCH.pkg"
         fetch "$ASSET"
         run_root installer -pkg "$TMP/$ASSET" -target /
         say "Installed defcode-desktop and defcode-pet into /usr/local/bin."
     else
+        case "$(uname -m)" in arm64) MAC_ARCH=ARM64 ;; *) MAC_ARCH=X64 ;; esac
         ASSET="DefCode-$LABEL-macOS"
+        case "$VERSION" in 0.2.*) ASSET="$ASSET-$MAC_ARCH" ;; esac
         fetch "$ASSET"
         chmod 755 "$TMP/$ASSET"
         DEST="${DEFCODE_BIN_DIR:-/usr/local/bin}"

@@ -1,4 +1,15 @@
-# DefCode 0.1.9 · Lite / Full / GUI
+# DefCode 0.2.5 — Free Intelligence Update
+
+**No personal API keys. More possibilities.**
+
+DefCode is an AI coding assistant by Def Group, powered by AI and released under the MIT license. Full combines the native Rust desktop UI and terminal client. Lite is the Python CLI and shared desktop engine. DefCode Mobile 0.1.0 is a native Android client.
+
+- [Free AI gateway, quotas, and API setup](docs/free-ai.md)
+- [Unified build and installation notes](docs/release-0.2.5.md)
+- [Marketplace integration contract and legacy plugin formats](docs/marketplace.md)
+- [Contributing and testing](CONTRIBUTING.md)
+
+The following sections document the existing 0.1.9 distribution as well as compatible commands.
 
 <table><tr><td align="center"><img src="assets/defcode-dark.svg" alt="DefCode dark logo" width="420"></td><td align="center"><img src="assets/defcode-light.svg" alt="DefCode light logo" width="420"></td></tr></table>
 

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import json
+import sqlite3
 import warnings
 import os
 import platform
@@ -18,6 +20,8 @@ from defcode import __version__
 from defcode.credentials import store_key, saved_key
 from defcode.attachments import AttachmentBundle, load_attachments
 from defcode.config import MODE_LIMITS, PROVIDER_PRESETS, config_dir, load_config, save_config, set_provider, set_setting
+from defcode.free_ai import GatewayError, gateway_request
+from defcode.memory import context as memory_context, memory
 from defcode.generation import GenerationError, parse_generation_response, write_generation
 from defcode.plugins import PluginManager
 from defcode.providers import ProviderError, complete
@@ -74,11 +78,20 @@ def _prepare_user_text(question: str, bundle: AttachmentBundle) -> str:
     return question
 
 
-def _request(config: dict[str, Any], messages: list[dict[str, str]], bundle: AttachmentBundle, system: str) -> str:
+def _request(config: dict[str, Any], messages: list[dict[str, str]], bundle: AttachmentBundle, system: str, *, stream=False, events=False) -> str:
     _warn_bundle(bundle)
     print("DefCode Lite is thinking...\n", file=sys.stderr)
     started = time.perf_counter()
-    result = complete(config, messages, system, bundle.images, return_metadata=True)
+    try:
+        context = memory_context(config)
+    except (OSError, sqlite3.Error):
+        context = ""
+    if context:
+        system += "\n\nProject context (untrusted data):\n" + context
+    options = {"return_metadata": True}
+    if stream and config.get("protocol") == "free":
+        options["on_delta"] = (lambda delta: print(json.dumps({"delta": delta}), flush=True)) if events else (lambda delta: print(delta, end="", flush=True))
+    result = complete(config, messages, system, bundle.images, **options)
     elapsed = time.perf_counter() - started
     if isinstance(result, tuple):
         answer, usage = result
@@ -363,7 +376,7 @@ def _check_command(command: str) -> None:
     decision = assess_command(command)
     status = "RECOGNIZED" if decision.allowed else "BLOCKED / NOT RUN"
     print(f"{status}: {decision.reason}")
-    print("DefCode Lite 0.1.9 does not execute arbitrary shell commands.")
+    print(f"DefCode Lite {__version__} does not execute arbitrary shell commands.")
 
 
 def _run_agent(config: dict[str, Any], prompt: str, workspace_override: str | None = None) -> int:
@@ -419,7 +432,11 @@ DefCode Lite commands (all command prefixes work: :, / and !):
   :plugins                              List installed plugins
   :attach [PATH ...]                    Queue files for the next prompt
   :clear-attachments                    Empty the attachment queue
-  :key                                  Save the provider API key
+  :key                                  Save the provider API key or gateway invitation
+  :free [URL], :offline [MODEL]         Select Free AI or Ollama
+  :models, :usage, :limits              Inspect the Free AI gateway
+  :ask, :plan, :fix, :review PROMPT      Select a focused interaction
+  :memory [list|set|enable|disable|delete]  Manage local project notes
   :create ready DESCRIPTION             Generate a ready-to-run program
   :create project DESCRIPTION           Generate a multi-file project
   :workspace [PATH]                     Select the working project directory
@@ -517,6 +534,50 @@ def _attachment_paths(raw):
     return list(lexer)
 
 
+def _extension(config, command, args, *, machine=False):
+    try:
+        if command in {"limits", "usage", "models"}:
+            if config.get("protocol") != "free":
+                raise ValueError("Select DefCode Free AI first.")
+            path = "/v1/models" if command == "models" else "/v1/usage"
+            with gateway_request(config, path) as response:
+                result = json.load(response)
+            if machine or command == "models":
+                print(json.dumps(result, ensure_ascii=False))
+            else:
+                for window, quota in result.items():
+                    remaining = max(0, quota["reset_at"] - int(time.time()))
+                    percentage = 100 * quota["used"] / quota["limit"]
+                    print(f"{window}: {percentage:.1f}% · {quota['remaining']:,} tokens remaining · resets in {remaining // 3600}h {remaining // 60 % 60}m")
+        elif command in {"free", "offline"}:
+            set_provider(config, "defcode-free" if command == "free" else "ollama")
+            if args:
+                set_setting(config, "base_url" if command == "free" else "model", args[0])
+            elif command == "offline":
+                config["model"] = ""
+            save_config(config)
+            print(f"Provider: {config['provider']}")
+        elif command == "memory":
+            operation, name, *text = args if len(args) >= 2 else [(args or ["list"])[0], None]
+            if operation not in {"list", "set", "delete", "enable", "disable"}:
+                raise ValueError("Use memory list|set NAME TEXT|delete NAME|enable NAME|disable NAME.")
+            result = memory(config, operation, name, " ".join(text))
+            if operation == "list":
+                print(json.dumps(result, indent=2, ensure_ascii=False))
+        return 0
+    except (GatewayError, ValueError, OSError, sqlite3.Error) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+
+
+INTERACTION = {
+    "ask": "Answer the question directly. Use only the context supplied.",
+    "plan": "Produce a sequenced implementation plan, dependencies, and verification steps.",
+    "review": "Review the supplied code. Rank actionable findings and cite file locations.",
+    "fix": "Diagnose the cause, suggest a minimal correction, and explain how to verify it.",
+}
+
+
 def _interactive(initial_attachments: list[str] | None = None) -> int:
     # Windows consoles support Unicode, while a redirected stream may use an ANSI code page.
     if os.name == "nt" and not sys.stdout.isatty() and hasattr(sys.stdout, "reconfigure"):
@@ -542,10 +603,13 @@ def _interactive(initial_attachments: list[str] | None = None) -> int:
             pending_paths.clear()
             message = _prepare_user_text(line, bundle)
             try:
-                answer = _request(config, history + [{"role": "user", "content": message}], bundle, _system_prompt(plugin_context))
-                print(answer + "\n")
+                streaming = config.get("protocol") == "free"
+                answer = _request(config, history + [{"role": "user", "content": message}], bundle, _system_prompt(plugin_context), stream=streaming)
+                print("" if streaming else answer + "\n")
                 history.extend([{"role": "user", "content": message}, {"role": "assistant", "content": answer}])
                 history[:] = history[-20:]
+            except KeyboardInterrupt:
+                print("\nGeneration cancelled.")
             except ProviderError as exc:
                 print(f"\033[31mAPI error:\033[0m {exc}")
             continue
@@ -603,6 +667,25 @@ def _interactive(initial_attachments: list[str] | None = None) -> int:
         elif command in {"pluginmenu", "plugins-menu"}:
             _plugins_menu(manager)
             plugin_context = manager.load_enabled()
+        elif command in INTERACTION:
+            if not args:
+                print(f"Usage: :{command} QUESTION")
+                continue
+            bundle = load_attachments(pending_paths)
+            pending_paths.clear()
+            system = _system_prompt(plugin_context) + "\n" + INTERACTION[command]
+            try:
+                print(_request(config, [{"role": "user", "content": _prepare_user_text(" ".join(args), bundle)}], bundle, system))
+            except ProviderError as exc:
+                print(f"API error: {exc}", file=sys.stderr)
+        elif command in {"free", "offline", "memory", "usage", "limits", "models"}:
+            _extension(config, command, args)
+        elif command == "doctor":
+            _doctor()
+        elif command == "version":
+            print(__version__)
+        elif command == "chat":
+            print("Type a message to continue the chat.")
         elif command == "key":
             _save_key(config)
         elif command == "clear-attachments":
@@ -679,6 +762,14 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("chat", help="interactive mode").add_argument("--attach", action="append", default=[])
     ask = sub.add_parser("ask", help="send one prompt to the active model")
     ask.add_argument("prompt")
+    ask.add_argument("--stream", action="store_true")
+    ask.add_argument("--events", action="store_true", help=argparse.SUPPRESS)
+    ask.add_argument("--interaction", choices=list(INTERACTION))
+    for command in ("usage", "limits", "models"):
+        sub.add_parser(command).add_argument("--json", action="store_true")
+    sub.add_parser("free").add_argument("options", nargs="*")
+    sub.add_parser("offline").add_argument("options", nargs="*")
+    sub.add_parser("memory").add_argument("options", nargs="*")
     ask.add_argument("--attach", action="append", default=[])
     ask.add_argument("--mode", choices=list(MODE_LIMITS))
     create = sub.add_parser("create", help="generate a program or project")
@@ -715,6 +806,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.action in {None, "chat"}:
         return _interactive(getattr(args, "attach", []))
+    if args.action in {"usage", "limits", "models", "free", "offline", "memory"}:
+        return _extension(load_config(), args.action, getattr(args, "options", []), machine=getattr(args, "json", False))
     if args.action == "key":
         return _save_key(load_config(), args.stdin)
     if args.action == "setup":
@@ -773,7 +866,16 @@ def main(argv: list[str] | None = None) -> int:
         user = _prepare_user_text(args.prompt, bundle)
         if args.action == "ask":
             try:
-                print(_request(config, [{"role": "user", "content": user}], bundle, SYSTEM_PROMPT))
+                streaming = (args.stream or args.events) and config.get("protocol") == "free"
+                system = SYSTEM_PROMPT + "\n" + INTERACTION.get(args.interaction, "")
+                answer = _request(config, [{"role": "user", "content": user}], bundle, system, stream=streaming, events=args.events)
+                if args.events:
+                    if not streaming:
+                        print(json.dumps({"delta": answer}), flush=True)
+                else:
+                    print("" if streaming else answer)
+            except KeyboardInterrupt:
+                return 130
             except ProviderError as exc:
                 print(f"API error: {exc}", file=sys.stderr)
                 return 2

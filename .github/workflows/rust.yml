@@ -23,7 +23,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y rpm squashfs-tools cpio
-          bash scripts/package-linux.sh full 0.1.9 packages rust/target/release/defcode-rs
+          bash scripts/package-linux.sh full 0.2.5 packages rust/target/release/defcode-rs
       - uses: actions/upload-artifact@v4
         with:
           name: defcode-rust-linux

@@ -46,12 +46,12 @@ jobs:
           mkdir -p pkgroot/usr/local/bin
           install -m 755 desktop/target/release/defcode-desktop pkgroot/usr/local/bin/defcode-desktop
           install -m 755 desktop/target/release/defcode-pet pkgroot/usr/local/bin/defcode-pet
-          pkgbuild --root pkgroot --identifier com.larpewryipewr.defcode --version 0.1.9 --install-location / DefCode-GUI-0.1.9.pkg
+          pkgbuild --root pkgroot --identifier com.larpewryipewr.defcode --version 0.2.5 --install-location / DefCode-GUI-0.2.5.pkg
       - name: Package GUI for Linux
         if: runner.os == 'Linux'
         run: |
           sudo apt-get install -y rpm squashfs-tools cpio
-          bash scripts/package-linux.sh gui 0.1.9 packages desktop/target/release/defcode-desktop desktop/target/release/defcode-pet
+          bash scripts/package-linux.sh gui 0.2.5 packages desktop/target/release/defcode-desktop desktop/target/release/defcode-pet
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
@@ -66,6 +66,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: defcode-gui-macos-pkg
-          path: DefCode-GUI-0.1.9.pkg
+          path: DefCode-GUI-0.2.5.pkg
           if-no-files-found: error
           retention-days: 30

@@ -1,6 +1,7 @@
 """Provider credentials in the user's operating-system keyring."""
 
 import json
+import os
 import sys
 
 
@@ -16,7 +17,10 @@ def _backend():
 
 
 def _account(config):
-    return json.dumps([config["provider"], config["base_url"].rstrip("/"), config["api_key_env"]])
+    url = config["base_url"]
+    if config["provider"] == "defcode-free" and not url:
+        url = os.environ.get("DEFCODE_FREE_URL", "")
+    return json.dumps([config["provider"], url.strip().rstrip("/"), config["api_key_env"]])
 
 
 def saved_key(config):
