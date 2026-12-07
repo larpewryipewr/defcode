@@ -24,21 +24,15 @@ jobs:
           test "$(gh release view v0.2.5 --json isDraft --jq .isDraft)" = true
           git diff --exit-code "$source_sha" "$target_sha" -- src rust desktop pyproject.toml scripts .github/workflows/release.yml LICENSE
           gh run view 47779608973 --json jobs | jq -e 'any(.jobs[]; .name == "packages / desktop (macos-15, ARM64)" and .conclusion == "success")'
-      - uses: actions/download-artifact@v4
-        with:
-          name: distribution-macos-15-ARM64
-          path: apple-silicon
-          run-id: 47779608973
-          github-token: ${{ github.token }}
-      - name: Add verified assets to the existing draft
+      - name: Synchronize release checksums with all attached assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cd apple-silicon
-          files=(DefCode-GUI-0.2.5-macOS-ARM64.pkg DefCode-Full-macOS-ARM64 DefCode-Lite-macOS-ARM64)
-          for name in "${files[@]}"; do test -s "$name"; done
-          gh release download v0.2.5 --pattern SHA256SUMS.txt
-          sed -i '/macOS-ARM64\(\.pkg\)\?$/d' SHA256SUMS.txt
-          sha256sum "${files[@]}" >> SHA256SUMS.txt
-          gh release upload v0.2.5 "${files[@]}" SHA256SUMS.txt --clobber
+          gh api "repos/$GITHUB_REPOSITORY/releases/471991078" > draft.json
+          jq -e '.draft and .target_commitish == "832398dade40cbf4654d1b0983923e8158076af4"' draft.json
+          jq -r '.assets | sort_by(.name)[] | select(.name != "SHA256SUMS.txt") |
+            select(.digest | test("^sha256:[a-f0-9]{64}$")) | "\(.digest[7:])  \(.name)"' draft.json > SHA256SUMS.txt
+          test "$(wc -l < SHA256SUMS.txt)" -eq 22
+          grep -q 'macOS-ARM64.pkg$' SHA256SUMS.txt
+          gh release upload v0.2.5 SHA256SUMS.txt --clobber
