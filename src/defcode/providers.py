@@ -155,7 +155,7 @@ def model_catalog(config):
         raise ProviderError(str(exc)) from exc
 
 
-def _free_complete(config, messages, system_prompt, images, max_tokens, on_delta, return_metadata):
+def _free_complete(config, messages, system_prompt, images, max_tokens, on_delta, on_model, return_metadata):
     if images:
         raise ProviderError("DefCode Free AI currently accepts text attachments only.")
     payload = {"model": config.get("model") or "auto", "max_tokens": max_tokens,
@@ -169,6 +169,9 @@ def _free_complete(config, messages, system_prompt, images, max_tokens, on_delta
             time.sleep(0.5)
             response = gateway_request(config, "/v1/chat/completions", payload)
         with response:
+            selected = response.headers.get("X-DefCode-Model")
+            if selected and on_model:
+                on_model(selected)
             answer, usage = [], {}
             for event in events(response):
                 if event == b"[DONE]":
@@ -189,7 +192,7 @@ def _free_complete(config, messages, system_prompt, images, max_tokens, on_delta
         raise ProviderError(f"Free AI: {exc}") from exc
 
 
-def complete(config: dict[str, Any], messages: list[dict[str, str]], system_prompt: str, images: list[Any] | None = None, *, return_metadata: bool = False, on_delta=None) -> str | tuple[str, dict[str, int | None]]:
+def complete(config: dict[str, Any], messages: list[dict[str, str]], system_prompt: str, images: list[Any] | None = None, *, return_metadata: bool = False, on_delta=None, on_model=None) -> str | tuple[str, dict[str, int | None]]:
     provider = str(config.get("provider", "ollama"))
     protocol = str(config.get("protocol", "ollama"))
     model = str(config.get("model", "")).strip()
@@ -201,7 +204,7 @@ def complete(config: dict[str, Any], messages: list[dict[str, str]], system_prom
     base_url = str(config.get("base_url", "")).rstrip("/")
 
     if protocol == "free":
-        return _free_complete(config, messages, system_prompt, image_list, max_tokens, on_delta, return_metadata)
+        return _free_complete(config, messages, system_prompt, image_list, max_tokens, on_delta, on_model, return_metadata)
 
     if protocol == "ollama":
         key_env = str(config.get("api_key_env", "")).strip()

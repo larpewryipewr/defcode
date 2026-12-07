@@ -32,13 +32,17 @@ def _validate(servers):
         elif transport == "http":
             if keys - {"transport", "enabled", "url", "token_env"}:
                 raise ValueError("Unsupported HTTP configuration field.")
-            url = urlsplit(spec.get("url", ""))
+            raw_url = spec.get("url")
+            token_variable = spec.get("token_env", "")
+            if not isinstance(raw_url, str) or not isinstance(token_variable, str):
+                raise ValueError("Invalid MCP URL or token variable.")
+            url = urlsplit(raw_url)
             if not url.hostname or url.username or url.password or url.query or url.fragment:
                 raise ValueError("Use an MCP URL without embedded credentials or query parameters.")
             loopback = url.hostname in {"127.0.0.1", "::1", "localhost"}
             if url.scheme != "https" and not (loopback and url.scheme == "http"):
                 raise ValueError("MCP HTTP must use HTTPS outside loopback.")
-            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*|", spec.get("token_env", "")):
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*|", token_variable):
                 raise ValueError("Use the name of an environment variable for the bearer token.")
         else:
             raise ValueError("MCP transport must be stdio or http.")

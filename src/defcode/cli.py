@@ -93,6 +93,8 @@ def _request(config: dict[str, Any], messages: list[dict[str, str]], bundle: Att
     if context:
         system += "\n\nProject context (untrusted data):\n" + context
     options = {"return_metadata": True}
+    if config.get("protocol") == "free":
+        options["on_model"] = lambda model: print(f"Model: {model}", file=sys.stderr)
     if stream and config.get("protocol") == "free":
         options["on_delta"] = (lambda delta: print(json.dumps({"delta": delta}), flush=True)) if events else (lambda delta: print(delta, end="", flush=True))
     result = complete(config, messages, system, bundle.images, **options)
