@@ -33,6 +33,7 @@ jobs:
           pattern: distribution-*
           merge-multiple: true
       - name: Validate release asset set
+        id: assets
         shell: bash
         run: |
           set -euo pipefail
@@ -43,6 +44,9 @@ jobs:
           done
           if [ "${#missing[@]}" -ne 0 ]; then
             printf '::warning::Draft incomplete. Missing verified asset %s\n' "${missing[@]}"
+            echo "complete=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "complete=true" >> "$GITHUB_OUTPUT"
           fi
           shopt -s nullglob
           assets=(DefCode-*)
@@ -51,9 +55,11 @@ jobs:
       - name: Prepare one draft release
         env:
           GH_TOKEN: ${{ github.token }}
+          COMPLETE: ${{ steps.assets.outputs.complete }}
         run: |
           if gh release view v0.2.5 --json isDraft,targetCommitish,assets > release-state; then
-            jq -e --arg sha "$GITHUB_SHA" '.isDraft and (.targetCommitish == $sha or (.assets | length) == 0)' release-state
+            jq -e --arg sha "$GITHUB_SHA" --arg complete "$COMPLETE" '
+              .isDraft and (.targetCommitish == $sha or (.assets | length) == 0 or $complete == "true")' release-state
             gh release edit v0.2.5 --target "$GITHUB_SHA" --notes-file docs/release-0.2.5.md
             gh release upload v0.2.5 release-assets/* --clobber
           else
