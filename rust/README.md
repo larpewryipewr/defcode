@@ -1,3 +1,5 @@
+> Helium Code 0.3.0 • [Current setup guide](../README.md). The following notes describe an earlier version.
+
 # DefCode Full Rust Terminal UI 0.1.9
 
 The Rust frontend provides a transcript that stays in terminal scrollback, a :history command, system-locale translations (English, Russian, Dutch, German, Spanish and French), and dark/light themes.

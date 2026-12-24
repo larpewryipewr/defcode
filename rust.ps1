@@ -1,4 +1,4 @@
-# Build and install DefCode Full Rust Terminal UI on Windows.
+# Build and install Helium Code Full Rust Terminal UI on Windows.
 [CmdletBinding()]
 param()
 
@@ -22,11 +22,11 @@ try {
     $SourceDir = $PSScriptRoot
     if (-not (Test-Path (Join-Path $SourceDir "rust\Cargo.toml"))) {
         if (-not (Get-Command git.exe -ErrorAction SilentlyContinue)) {
-            throw "Git is required to download DefCode source."
+            throw "Git is required to download Helium Code source."
         }
         New-Item -ItemType Directory -Path $TempDir -Force | Out-Null
         & git.exe clone --depth 1 $RepoUrl (Join-Path $TempDir "defcode")
-        if ($LASTEXITCODE -ne 0) { throw "Could not clone DefCode." }
+        if ($LASTEXITCODE -ne 0) { throw "Could not clone Helium Code." }
         $SourceDir = Join-Path $TempDir "defcode"
     }
 
@@ -34,7 +34,7 @@ try {
     if (-not (Test-Path $Engine)) {
         $PythonInstaller = Join-Path $SourceDir "install.ps1"
         if (Test-Path $PythonInstaller) {
-            Write-Host "[DefCode] Installing the Python engine first..." -ForegroundColor Cyan
+            Write-Host "[Helium Code] Installing the Python engine first..." -ForegroundColor Cyan
             & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $PythonInstaller
             if ($LASTEXITCODE -ne 0) { throw "Could not install the Python engine." }
         }
@@ -62,9 +62,9 @@ try {
         $env:DEFCODE_ENGINE = $Engine
     }
     $env:Path = "$BinDir;$env:Path"
-    Write-Host "[DefCode] Rust terminal UI 0.2.5 installed." -ForegroundColor Green
+    Write-Host "[Helium Code] Rust terminal UI 0.3.0 installed." -ForegroundColor Green
     Write-Host "Run: defcode-rs"
-    Write-Host "The Python DefCode engine is required for AI requests."
+    Write-Host "The Python Helium Code engine is required for AI requests."
 } finally {
     if (Test-Path $TempDir) {
         Remove-Item -Path $TempDir -Recurse -Force -ErrorAction SilentlyContinue

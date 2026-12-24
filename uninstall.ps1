@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([switch]$Purge)
 $ErrorActionPreference = "Stop"
-Write-Host "This removes DefCode Lite, Rust Full, GUI, Pet, launchers and shortcuts." -ForegroundColor Yellow
+Write-Host "This removes Helium Code Lite, Rust Full, GUI, Pet, launchers and shortcuts." -ForegroundColor Yellow
 if ($Purge) { Write-Host "WARNING: settings and installed plugins will also be deleted." -ForegroundColor Red }
 $answer = Read-Host "Continue? Type YES"
 if ($answer -ne "YES") { Write-Host "Cancelled."; exit 0 }
@@ -26,6 +26,10 @@ if ($Purge) {
     if (Test-Path $ProgramDir) { Remove-Item -LiteralPath $ProgramDir -Recurse -Force }
 }
 foreach ($path in @(
+    (Join-Path $StartMenu "Helium Code.lnk"),
+    (Join-Path $StartMenu "Helium Code Pet.lnk"),
+    (Join-Path $Desktop "Helium Code.lnk"),
+    (Join-Path $Desktop "Helium Code Pet.lnk"),
     (Join-Path $StartMenu "DefCode.lnk"),
     (Join-Path $StartMenu "DefCode Pet.lnk"),
     (Join-Path $Desktop "DefCode.lnk"),

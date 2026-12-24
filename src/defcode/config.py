@@ -11,7 +11,7 @@ from typing import Any
 MODE_LIMITS = {"Mini": 512, "Small": 1024, "Medium": 2048, "Large": 4096, "Max": 8192, "Normal": 2048, "Pro": 4096}
 
 PROVIDER_PRESETS: dict[str, dict[str, str]] = {
-    "defcode-free": {"label": "DefCode Free AI", "protocol": "free", "base_url": "", "api_key_env": "DEFCODE_FREE_TOKEN"},
+    "defcode-free": {"label": "Helium Code Free AI", "protocol": "free", "base_url": "", "api_key_env": "DEFCODE_FREE_TOKEN"},
     "deepseek": {"label": "DeepSeek", "protocol": "openai", "base_url": "https://api.deepseek.com", "api_key_env": "DEEPSEEK_API_KEY"},
     "gemini": {"label": "Google Gemini", "protocol": "openai", "base_url": "https://generativelanguage.googleapis.com/v1beta/openai", "api_key_env": "GEMINI_API_KEY"},
     "qwen": {"label": "Qwen · DashScope International", "protocol": "openai", "base_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "api_key_env": "DASHSCOPE_API_KEY"},
@@ -24,6 +24,8 @@ PROVIDER_PRESETS: dict[str, dict[str, str]] = {
     "kimi": {"label": "Kimi · Moonshot", "protocol": "openai", "base_url": "https://api.moonshot.ai/v1", "api_key_env": "KIMI_API_KEY"},
     "openai-compatible": {"label": "OpenAI-compatible local API", "protocol": "openai", "base_url": "http://localhost:1234/v1", "api_key_env": "OPENAI_COMPATIBLE_API_KEY"},
     "custom-openai": {"label": "Custom OpenAI-compatible API", "protocol": "openai", "base_url": "https://api.example.com/v1", "api_key_env": "CUSTOM_API_KEY"},
+    "custom-anthropic": {"label": "Other Anthropic API", "protocol": "anthropic", "base_url": "https://api.example.com", "api_key_env": "CUSTOM_ANTHROPIC_API_KEY"},
+    "opencode-zen": {"label": "OpenCode Zen", "protocol": "openai", "base_url": "https://opencode.ai/zen/v1", "api_key_env": "OPENCODE_API_KEY"},
 }
 
 PROVIDER_ALIASES = {
@@ -40,7 +42,7 @@ PROVIDER_ALIASES = {
 }
 ALLOWED_SETTINGS = {
     "provider", "model", "base_url", "api_key_env", "protocol",
-    "custom_provider_name", "mode", "timeout", "workspace",
+    "custom_provider_name", "mode", "timeout", "workspace", "language", "theme", "permission", "favorites",
 }
 
 

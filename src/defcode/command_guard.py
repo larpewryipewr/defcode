@@ -58,4 +58,4 @@ def assess_command(command: str) -> CommandDecision:
     normalized = tuple(part.lower() for part in parts)
     if normalized[:3] in SAFE_BUILD_COMMANDS or normalized[:2] in SAFE_BUILD_COMMANDS:
         return CommandDecision(True, True, "Recognized build/test command; explicit user confirmation would be required.")
-    return CommandDecision(False, True, "Unknown commands are not executed by DefCode 0.1.5.")
+    return CommandDecision(False, True, "Unknown commands are not executed by Helium Code.")

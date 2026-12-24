@@ -9,9 +9,9 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const LIME: egui::Color32 = egui::Color32::from_rgb(196, 243, 100);
-const AMBER: egui::Color32 = egui::Color32::from_rgb(255, 182, 98);
-const LILAC: egui::Color32 = egui::Color32::from_rgb(184, 159, 248);
+const PRIMARY: egui::Color32 = egui::Color32::from_rgb(255, 202, 79);
+const AMBER: egui::Color32 = egui::Color32::from_rgb(255, 202, 79);
+const ICE: egui::Color32 = egui::Color32::from_rgb(135, 205, 255);
 
 enum Event {
     Delta(String),
@@ -28,9 +28,9 @@ fn engine_json(args: &[&str]) -> Result<serde_json::Value, String> {
     serde_json::from_slice(&output.stdout).map_err(|error| error.to_string())
 }
 
-fn lime_button(text: &str) -> egui::Button<'_> {
-    egui::Button::new(egui::RichText::new(text).color(egui::Color32::from_rgb(22, 29, 12)).strong())
-        .fill(LIME).corner_radius(22).min_size(egui::vec2(88.0, 30.0))
+fn primary_button(text: &str) -> egui::Button<'_> {
+    egui::Button::new(egui::RichText::new(text).color(egui::Color32::from_rgb(19, 19, 19)).strong())
+        .fill(PRIMARY).corner_radius(5).min_size(egui::vec2(88.0, 30.0))
 }
 
 fn unix_time() -> u64 {
@@ -64,7 +64,7 @@ impl Default for Settings {
             protocol: "ollama".into(),
             api_key_env: String::new(),
             mode: "Medium".into(),
-            workspace: ".".into(),
+            workspace: env::current_dir().unwrap_or_default().display().to_string(),
             timeout: 180,
         }
     }
@@ -85,6 +85,8 @@ impl Settings {
             "openrouter" => ("https://openrouter.ai/api/v1", "openai", "OPENROUTER_API_KEY"),
             "kimi" => ("https://api.moonshot.ai/v1", "openai", "KIMI_API_KEY"),
             "openai-compatible" => ("http://localhost:1234/v1", "openai", "OPENAI_COMPATIBLE_API_KEY"),
+            "custom-anthropic" => ("https://api.example.com", "anthropic", "CUSTOM_ANTHROPIC_API_KEY"),
+            "opencode-zen" => ("https://opencode.ai/zen/v1", "openai", "OPENCODE_API_KEY"),
             "custom-openai" => ("https://api.example.com/v1", "openai", "CUSTOM_API_KEY"),
             _ => ("http://localhost:11434", "ollama", ""),
         };
@@ -95,7 +97,7 @@ impl Settings {
     }
 }
 
-struct DefCodeApp {
+struct HeliumApp {
     page: Page,
     light: bool,
     lang: String,
@@ -110,7 +112,9 @@ struct DefCodeApp {
     rx: Receiver<Event>,
     sessions: Vec<Vec<Message>>,
     current: usize,
-    onboarding: bool,
+    sidebar: bool,
+    menu_open: bool,
+    logo: egui::TextureHandle,
     system_theme: bool,
     usage: serde_json::Value,
     models: Vec<String>,
@@ -123,9 +127,18 @@ struct DefCodeApp {
     note_text: String,
 }
 
-impl DefCodeApp {
+impl HeliumApp {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let (tx, rx) = mpsc::channel();
+        let icon = icon();
+        let image = egui::ColorImage::from_rgba_unmultiplied([icon.width as usize, icon.height as usize], &icon.rgba);
+        let logo = cc.egui_ctx.load_texture("helium", image, egui::TextureOptions::LINEAR);
+        cc.egui_ctx.all_styles_mut(|style| {
+            for (name,font) in &mut style.text_styles {
+                font.family = egui::FontFamily::Monospace;
+                font.size = match name {egui::TextStyle::Heading=>22.0, egui::TextStyle::Small=>13.0, _=>15.0};
+            }
+        });
         let mut app = Self {
             page: Page::Chat,
             light: false,
@@ -140,7 +153,7 @@ impl DefCodeApp {
             tx, rx,
             sessions: cc.storage.and_then(|storage| eframe::get_value(storage, "sessions")).unwrap_or_default(),
             current: 0,
-            onboarding: !cc.storage.and_then(|storage| eframe::get_value(storage, "setup")).unwrap_or(false),
+            logo, sidebar: false, menu_open: false,
             system_theme: cc.storage.and_then(|storage| eframe::get_value(storage, "system_theme")).unwrap_or(false),
             usage: serde_json::Value::Null,
             models: vec!["auto".into()],
@@ -165,44 +178,44 @@ impl DefCodeApp {
 
     fn tr(&self, key: &str) -> &'static str {
         match (self.lang.as_str(), key) {
-            ("ru","welcome")=>"Добро пожаловать в DefCode", ("ru","chat")=>"Чат", ("ru","history")=>"История",
+            ("ru","welcome")=>"Добро пожаловать в Helium Code", ("ru","chat")=>"Чат", ("ru","history")=>"История",
             ("ru","settings")=>"Настройки", ("ru","message")=>"Напишите сообщение…", ("ru","send")=>"Отправить",
-            ("ru","attach")=>"Прикрепить файлы", ("ru","empty")=>"Начните новый диалог с DefCode",
+            ("ru","attach")=>"Прикрепить файлы", ("ru","empty")=>"Начните новый диалог с Helium Code",
             ("ru","model")=>"Модель", ("ru","provider")=>"Провайдер", ("ru","theme")=>"Тема",
             ("ru","save")=>"Сохранить настройки", ("ru","key")=>"API-ключ",
             ("ru","dark")=>"Тёмная", ("ru","light")=>"Светлая",
-            ("ru","working")=>"DefCode думает…", ("ru","add_files")=>"Добавить файлы", ("ru","remove")=>"Убрать",
-            ("nl","welcome")=>"Welkom bij DefCode", ("nl","chat")=>"Chat", ("nl","history")=>"Geschiedenis",
+            ("ru","working")=>"Охлаждаю идеи…", ("ru","add_files")=>"Добавить файлы", ("ru","remove")=>"Убрать",
+            ("nl","welcome")=>"Welkom bij Helium Code", ("nl","chat")=>"Chat", ("nl","history")=>"Geschiedenis",
             ("nl","settings")=>"Instellingen", ("nl","message")=>"Typ een bericht…", ("nl","send")=>"Verzenden",
-            ("nl","attach")=>"Bestanden toevoegen", ("nl","empty")=>"Begin een nieuw gesprek met DefCode",
+            ("nl","attach")=>"Bestanden toevoegen", ("nl","empty")=>"Begin een nieuw gesprek met Helium Code",
             ("nl","model")=>"Model", ("nl","provider")=>"Provider", ("nl","theme")=>"Thema",
             ("nl","save")=>"Instellingen opslaan", ("nl","key")=>"API-sleutel",
             ("nl","dark")=>"Donker", ("nl","light")=>"Licht",
-            ("de","welcome")=>"Willkommen bei DefCode", ("de","chat")=>"Chat", ("de","history")=>"Verlauf",
+            ("de","welcome")=>"Willkommen bei Helium Code", ("de","chat")=>"Chat", ("de","history")=>"Verlauf",
             ("de","settings")=>"Einstellungen", ("de","message")=>"Nachricht eingeben…", ("de","send")=>"Senden",
-            ("de","attach")=>"Dateien anhängen", ("de","empty")=>"Beginne einen neuen Dialog mit DefCode",
+            ("de","attach")=>"Dateien anhängen", ("de","empty")=>"Beginne einen neuen Dialog mit Helium Code",
             ("de","model")=>"Modell", ("de","provider")=>"Anbieter", ("de","theme")=>"Design",
             ("de","save")=>"Einstellungen speichern", ("de","key")=>"API-Schlüssel",
             ("de","dark")=>"Dunkel", ("de","light")=>"Hell",
-            ("es","welcome")=>"Bienvenido a DefCode", ("es","chat")=>"Chat", ("es","history")=>"Historial",
+            ("es","welcome")=>"Bienvenido a Helium Code", ("es","chat")=>"Chat", ("es","history")=>"Historial",
             ("es","settings")=>"Configuración", ("es","message")=>"Escribe un mensaje…", ("es","send")=>"Enviar",
-            ("es","attach")=>"Adjuntar archivos", ("es","empty")=>"Inicia una conversación con DefCode",
+            ("es","attach")=>"Adjuntar archivos", ("es","empty")=>"Inicia una conversación con Helium Code",
             ("es","model")=>"Modelo", ("es","provider")=>"Proveedor", ("es","theme")=>"Tema",
             ("es","save")=>"Guardar configuración", ("es","key")=>"Clave API",
             ("es","dark")=>"Oscuro", ("es","light")=>"Claro",
-            ("fr","welcome")=>"Bienvenue dans DefCode", ("fr","chat")=>"Chat", ("fr","history")=>"Historique",
+            ("fr","welcome")=>"Bienvenue dans Helium Code", ("fr","chat")=>"Chat", ("fr","history")=>"Historique",
             ("fr","settings")=>"Paramètres", ("fr","message")=>"Écrivez un message…", ("fr","send")=>"Envoyer",
-            ("fr","attach")=>"Joindre des fichiers", ("fr","empty")=>"Commencez une conversation avec DefCode",
+            ("fr","attach")=>"Joindre des fichiers", ("fr","empty")=>"Commencez une conversation avec Helium Code",
             ("fr","model")=>"Modèle", ("fr","provider")=>"Fournisseur", ("fr","theme")=>"Thème",
             ("fr","save")=>"Enregistrer les paramètres", ("fr","key")=>"Clé API",
             ("fr","dark")=>"Sombre", ("fr","light")=>"Clair",
-            (_, "welcome")=>"Welcome to DefCode", (_, "chat")=>"Chat", (_, "history")=>"History",
+            (_, "welcome")=>"Welcome to Helium Code", (_, "chat")=>"Chat", (_, "history")=>"History",
             (_, "settings")=>"Settings", (_, "message")=>"Write a message…", (_, "send")=>"Send",
-            (_, "attach")=>"Attach files", (_, "empty")=>"Start a new conversation with DefCode",
+            (_, "attach")=>"Attach files", (_, "empty")=>"Start a new conversation with Helium Code",
             (_, "model")=>"Model", (_, "provider")=>"Provider", (_, "theme")=>"Theme",
             (_, "save")=>"Save settings", (_, "key")=>"API key",
             (_, "dark")=>"Dark", (_, "light")=>"Light",
-            (_, "working")=>"DefCode is thinking…", (_, "add_files")=>"Add files", (_, "remove")=>"Remove",
+            (_, "working")=>"Helium Code is thinking…", (_, "add_files")=>"Add files", (_, "remove")=>"Remove",
             _=>"",
         }
     }
@@ -253,7 +266,7 @@ impl DefCodeApp {
                 let stderr = child.stderr.take().unwrap();
                 let diagnostics = std::thread::spawn(move || {
                     BufReader::new(stderr).lines().map_while(Result::ok)
-                        .filter(|line| !line.starts_with("DefCode Lite is thinking"))
+                        .filter(|line| !line.starts_with("Helium Code Lite is thinking") && !line.starts_with("❄ Охлаждаю"))
                         .collect::<Vec<_>>().join("\n")
                 });
                 while child.try_wait()?.is_none() {
@@ -268,7 +281,7 @@ impl DefCodeApp {
                 Ok(if cancel.load(Ordering::Relaxed) { "Generation cancelled".into() }
                    else { diagnostics.join().unwrap_or_default().trim().into() })
             })();
-            let _ = tx.send(Event::Done(result.unwrap_or_else(|e| format!("Cannot start DefCode engine: {e}"))));
+            let _ = tx.send(Event::Done(result.unwrap_or_else(|e| format!("Cannot start Helium Code engine: {e}"))));
         });
     }
 
@@ -293,7 +306,7 @@ impl DefCodeApp {
         let seconds = quota["reset_at"].as_u64().unwrap_or(0).saturating_sub(unix_time());
         let title = if name == "week" { "Week" } else { "5 hours" };
         let fraction = used as f32 / limit as f32;
-        let color = if name == "week" { LILAC } else if fraction >= 0.9 { AMBER } else { LIME };
+        let color = if name == "week" { ICE } else if fraction >= 0.9 { AMBER } else { PRIMARY };
         ui.label(format!("{title} · {:.0}% · {used} / {limit}", 100.0 * fraction));
         ui.add(egui::ProgressBar::new(fraction.min(1.0)).fill(color).desired_height(7.0));
         if !compact || fraction >= 0.8 {
@@ -310,7 +323,7 @@ impl DefCodeApp {
             self.quota_bar(ui, &window, false);
             ui.add_space(12.0);
             ui.horizontal(|ui| {
-                if ui.add(lime_button("Connect your own key")).clicked() {
+                if ui.add(primary_button("Connect your own key")).clicked() {
                     self.settings.set_provider("openrouter");
                     self.page = Page::Settings;
                     self.quota_dialog = None;
@@ -325,33 +338,6 @@ impl DefCodeApp {
             });
         });
         if result.should_close() { self.quota_dialog = None; }
-    }
-
-    fn draw_onboarding(&mut self, ui: &mut egui::Ui) {
-        ui.add_space(48.0);
-        ui.columns(2, |cols| {
-            cols[0].heading(egui::RichText::new("def·code").monospace().size(24.0));
-            cols[0].add_space(15.0);
-            cols[0].label(egui::RichText::new("No personal API keys. More possibilities.").strong().size(32.0));
-            cols[0].label("DefCode · Def Group");
-            egui::Frame::group(cols[1].style()).corner_radius(18).inner_margin(18).show(&mut cols[1], |ui| {
-                ui.heading("Set up DefCode");
-                self.appearance(ui);
-                ui.separator();
-                ui.label("Choose how to connect to a model");
-                if ui.button("DefCode Free AI").clicked() {
-                    self.settings.set_provider("defcode-free");
-                    self.onboarding = false;
-                    self.page = Page::Settings;
-                }
-                if ui.button("Your own API key").clicked() {
-                    self.settings.set_provider("openrouter");
-                    self.onboarding = false;
-                    self.page = Page::Settings;
-                }
-                if ui.add(lime_button("Continue with current settings")).clicked() { self.onboarding = false; }
-            });
-        });
     }
 
     fn appearance(&mut self, ui: &mut egui::Ui) {
@@ -395,7 +381,11 @@ impl DefCodeApp {
         });
         if let Ok(stored) = fs::read_to_string(&path) {
             if let Ok(previous) = serde_json::from_str::<serde_json::Value>(&stored) {
+                for key in ["permission","language","theme"] {
+                    if !previous[key].is_null() { value[key] = previous[key].clone(); }
+                }
                 if previous["provider"] == value["provider"] {
+                    value["favorites"] = previous["favorites"].clone();
                     value["custom_provider_name"] = previous["custom_provider_name"].clone();
                 }
             }
@@ -407,7 +397,7 @@ impl DefCodeApp {
     }
 
     fn draw_settings(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Appearance and API keys");
+        ui.heading(if self.lang=="ru" {"Настроим Helium Code"} else {"Set up Helium Code"});
         self.appearance(ui);
         ui.add_space(12.0);
         ui.label(self.tr("provider"));
@@ -416,13 +406,14 @@ impl DefCodeApp {
             .selected_text(&selected)
             .show_ui(ui, |ui| {
                 for (id, label) in [
-                    ("defcode-free","DefCode Free AI"),("deepseek","DeepSeek"),("gemini","Gemini"),("qwen","Qwen"),("lm-studio","LM Studio"),
+                    ("defcode-free","Helium Code Free AI"),("deepseek","DeepSeek"),("gemini","Gemini"),("qwen","Qwen"),("lm-studio","LM Studio"),
                     ("ollama","Ollama"),("openai","OpenAI"),("anthropic","Claude Platform"),
                     ("glm","GLM / Z.ai"),("openrouter","OpenRouter"),("kimi","Kimi / Moonshot"),
-                    ("openai-compatible","Local OpenAI-compatible"),("custom-openai","Custom OpenAI-compatible"),
+                    ("openai-compatible","Local OpenAI-compatible"),("custom-openai","Custom OpenAI-compatible"),("custom-anthropic","Other Anthropic API"),("opencode-zen","OpenCode Zen"),
                 ] {
                     if ui.selectable_value(&mut self.settings.provider, id.into(), label).changed() {
                         self.settings.set_provider(id);
+                        if id != "defcode-free" {self.settings.model.clear();}
                         self.key_input.clear();
                     }
                 }
@@ -435,10 +426,10 @@ impl DefCodeApp {
             ui.hyperlink_to("Request a Free AI invitation", "https://def-code-join.base44.app/");
             ui.small("After approval, enter the gateway URL and invitation below.");
         }
-        ui.label("API endpoint");
+        ui.label(if self.lang=="ru" {"Адрес API"} else {"API endpoint"});
         ui.add(egui::TextEdit::singleline(&mut self.settings.base_url).desired_width(520.0));
         ui.add_space(8.0);
-        ui.label("Mode");
+        ui.label(if self.lang=="ru" {"Режим"} else {"Mode"});
         egui::ComboBox::from_id_salt("mode_select").selected_text(&self.settings.mode).show_ui(ui, |ui| {
             for mode in ["Mini","Normal","Pro","Max","Small","Medium","Large"] {
                 ui.selectable_value(&mut self.settings.mode, mode.into(), mode);
@@ -447,9 +438,9 @@ impl DefCodeApp {
         ui.add_space(8.0);
         ui.add_space(12.0);
         let key_label = if self.settings.provider == "defcode-free" { "Gateway invitation" } else { self.tr("key") };
-        ui.label(format!("{key_label} · {}", self.settings.api_key_env));
+        ui.label(if self.settings.api_key_env.is_empty() {key_label.into()} else {format!("{key_label} · {}", self.settings.api_key_env)});
         ui.add(egui::TextEdit::singleline(&mut self.key_input).password(true).desired_width(430.0).hint_text(key_label));
-        if ui.add(lime_button(self.tr("save"))).clicked() && self.save_settings() {
+        if ui.add(primary_button(self.tr("save"))).clicked() && self.save_settings() {
             self.usage = serde_json::Value::Null;
             self.models.truncate(1);
             self.refresh_at = 0;
@@ -497,7 +488,7 @@ impl DefCodeApp {
     fn draw_memory(&mut self, ui: &mut egui::Ui) {
         ui.heading("Project memory");
         ui.small(&self.settings.workspace);
-        ui.label("Enabled notes and DEFCODE.md are sent with model requests.");
+        ui.label("Enabled notes and HELIUM.md (or DEFCODE.md) are sent with model requests.");
         ui.separator();
         ui.horizontal_wrapped(|ui| {
             for note in &self.notes {
@@ -513,7 +504,7 @@ impl DefCodeApp {
         ui.add(egui::TextEdit::singleline(&mut self.note_name).hint_text("Note name"));
         ui.add(egui::TextEdit::multiline(&mut self.note_text).hint_text("Project rules, decisions or preferences").desired_rows(8));
         ui.horizontal(|ui| {
-            if ui.add_enabled(!self.note_name.trim().is_empty() && !self.note_text.trim().is_empty(), lime_button("Save note")).clicked() {
+            if ui.add_enabled(!self.note_name.trim().is_empty() && !self.note_text.trim().is_empty(), primary_button("Save note")).clicked() {
                 self.edit_memory("set");
             }
             let existing = self.notes.iter().find(|note| note["name"].as_str() == Some(&self.note_name));
@@ -530,20 +521,20 @@ impl DefCodeApp {
 
     fn draw_plugins(&mut self, ui: &mut egui::Ui) {
         ui.heading("Plugin Manager");
-        ui.hyperlink_to("DefCode Marketplace", "https://defplugin.base44.app/");
-        ui.label("DefCode plugins: .DEF (portable), .PY (Lite), .RUST (Full)");
+        ui.hyperlink_to("Helium Code Marketplace", "https://defplugin.base44.app/");
+        ui.label("Helium Code plugins: .DEF (portable), .PY (Lite), .RUST (Full)");
         ui.label("Code plugins run with your user permissions. Review source before enabling or running.");
         ui.add_space(12.0);
         if ui.button("＋ Install plugin file").clicked() {
             if let Some(path) = rfd::FileDialog::new()
-                .add_filter("DefCode plugins", &["def", "DEF", "py", "PY", "rust", "RUST"])
+                .add_filter("Helium Code plugins", &["def", "DEF", "py", "PY", "rs", "RS", "rust", "RUST"])
                 .pick_file()
             {
                 let ext = path.extension().and_then(|v| v.to_str()).unwrap_or("").to_ascii_lowercase();
                 let result = if ext == "def" || ext == "py" {
                     Command::new(engine_path()).arg("plugins").arg("install").arg(&path).output()
-                } else if ext == "rust" {
-                    let mut command = if cfg!(windows) { Command::new("defcode-rs.exe") } else { Command::new("defcode-rs") };
+                } else if ext == "rust" || ext == "rs" {
+                    let mut command = rust_client();
                     command.arg("plugins").arg("install").arg(&path).output()
                 } else {
                     self.status = "Unsupported plugin extension.".into();
@@ -628,7 +619,7 @@ impl DefCodeApp {
                         ui.label(if active { "Enabled" } else { "Disabled" });
                         if ui.small_button(if active { "Disable" } else { "Enable" }).clicked() {
                             let action = if active { "disable" } else { "enable" };
-                            let mut command = if cfg!(windows) { Command::new("defcode-rs.exe") } else { Command::new("defcode-rs") };
+                            let mut command = rust_client();
                             match command.args(["plugins", action, &name]).output() {
                                 Ok(output) if output.status.success() => self.status = format!("{name}: {action} completed."),
                                 Ok(output) => self.status = String::from_utf8_lossy(&output.stderr).trim().to_owned(),
@@ -648,129 +639,159 @@ impl DefCodeApp {
         ui.label(egui::RichText::new("Portable .DEF plugins can provide system instructions across Lite and Full. .PY code plugins belong to Lite; .RUST source plugins are compiled by the Rust Full client.").weak().small());
     }
 
+    fn shortcut(&mut self, command: &str) -> bool {
+        match command {
+            "/model" | "/connect" => self.page = Page::Settings,
+            "/memory" => { self.reload_memory(); self.page = Page::Memory; }
+            "/plugins" => self.page = Page::Plugins,
+            "/sessions" => self.sidebar = !self.sidebar,
+            "/plan" => self.interaction = "plan".into(),
+            "/build" => self.interaction.clear(),
+            "@file" | "@файл" | "/attach" => self.add_files(),
+            _ => return false,
+        }
+        true
+    }
+
     fn draw_chat(&mut self, ui: &mut egui::Ui) {
-        let available = ui.available_size();
-        ui.vertical_centered(|ui| {
-            ui.add_space(12.0);
-            if self.messages.is_empty() {
-                ui.label(egui::RichText::new("✦").size(34.0).color(LIME));
-                ui.add_space(8.0);
-                ui.heading(egui::RichText::new(self.tr("welcome")).size(30.0).strong());
-                ui.label(egui::RichText::new(self.tr("empty")).weak());
-                ui.add_space(24.0);
+        let ru = self.lang == "ru";
+        let dark = ui.visuals().dark_mode;
+        let link = if dark { ICE } else { egui::Color32::from_rgb(24,92,151) };
+        let gold = if dark { AMBER } else { egui::Color32::from_rgb(145,85,0) };
+        let commands = [
+            ("/model", if ru {"выбрать модель или провайдера"} else {"select provider or model"}),
+            ("/memory", if ru {"открыть память проекта"} else {"open project memory"}),
+            (if ru {"@файл"} else {"@file"}, self.tr("attach")),
+            ("/plan", if ru {"составить план"} else {"plan the task"}),
+            ("/build", if ru {"вернуться к сборке"} else {"switch to build mode"}),
+            ("/sessions", if ru {"показать или скрыть сессии"} else {"toggle sessions"}),
+            ("/plugins", if ru {"открыть плагины"} else {"open plugins"}),
+        ];
+        let menu = self.menu_open || self.input == "/";
+        let reserve = 110.0 + if self.attachments.is_empty() {0.0} else {40.0}
+            + if self.status.is_empty() {0.0} else {44.0};
+        let height = (ui.available_height()-reserve).max(170.0);
+        ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), height), egui::Layout::top_down(egui::Align::Min), |ui| {
+            if menu || self.messages.is_empty() {
+                if !menu {
+                    ui.vertical_centered(|ui| {
+                        ui.add_space(((height - 288.0)*0.43).max(4.0));
+                        ui.add(egui::Image::new((self.logo.id(), egui::vec2(112.0,112.0))).corner_radius(24));
+                        ui.add_space(6.0);
+                        ui.label(egui::RichText::new("Helium Code").strong().size(32.0));
+                        ui.add_space(5.0);
+                        ui.label(egui::RichText::new(if ru {"ИИ-агент для кода на вашем компьютере"} else {"Your desktop coding agent"}).weak().size(15.0));
+                    });
+                }
+                let count = if menu { commands.len() } else { 3 };
+                ui.add_space((ui.available_height() - count as f32 * 31.0 - 14.0).max(0.0));
+                for (cmd, hint) in commands.iter().take(count) {
+                    let row = ui.horizontal(|ui| {
+                        let origin = ui.cursor().left();
+                        ui.colored_label(link,*cmd);
+                        ui.add_space((origin + 100.0 - ui.cursor().left()).max(0.0));
+                        ui.label(*hint);
+                    });
+                    if ui.interact(row.response.rect, ui.id().with(cmd), egui::Sense::click())
+                        .on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                        self.shortcut(cmd);
+                        if self.input == "/" { self.input.clear(); }
+                        self.menu_open = false;
+                    }
+                }
+            } else {
+                egui::ScrollArea::vertical().id_salt("conversation_scroll").stick_to_bottom(true)
+                    .max_height(height).auto_shrink([false,false]).show(ui, |ui| {
+                    for item in &self.messages {
+                        let user = item.role == "user";
+                        let fill = if !user {egui::Color32::TRANSPARENT} else if dark {egui::Color32::from_gray(43)} else {egui::Color32::from_gray(227)};
+                        egui::Frame::NONE.fill(fill).corner_radius(5).inner_margin(12).show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.horizontal_top(|ui| {
+                                ui.colored_label(if user {gold} else {link}, if user {"❯"} else {"●"});
+                                ui.add(egui::Label::new(&item.text).wrap().selectable(true));
+                            });
+                        });
+                    }
+                    if self.busy {
+                        ui.horizontal(|ui| {ui.spinner(); ui.weak(self.tr("working"));});
+                    }
+                });
             }
         });
-
-        let history_height = (available.y - 290.0).max(90.0);
-        egui::ScrollArea::vertical()
-            .id_salt("conversation_scroll")
-            .stick_to_bottom(true)
-            .max_height(history_height)
-            .show(ui, |ui| {
-                for item in &self.messages {
-                    let is_user = item.role == "user";
-                    ui.horizontal(|ui| {
-                        if !is_user {
-                            ui.label(egui::RichText::new("✦").color(LIME).strong());
-                        }
-                        let fill = if !ui.visuals().dark_mode {
-                            if is_user { egui::Color32::from_rgb(235, 239, 250) } else { egui::Color32::from_rgba_unmultiplied(255,255,255,180) }
-                        } else if is_user {
-                            egui::Color32::from_rgb(34, 45, 28)
-                        } else {
-                            egui::Color32::from_rgb(23, 26, 33)
-                        };
-                        egui::Frame::group(ui.style())
-                            .fill(fill)
-                            .corner_radius(egui::CornerRadius::same(16))
-                            .inner_margin(egui::Margin::symmetric(16, 11))
-                            .show(ui, |ui| {
-                                ui.set_max_width(ui.available_width().min(760.0));
-                                ui.label(egui::RichText::new(if is_user { "You" } else { "DefCode" }).strong().size(12.0));
-                                ui.add_space(4.0);
-                                ui.add(egui::Label::new(item.text.clone()).wrap());
-                            });
-                    });
-                    ui.add_space(10.0);
-                }
-                if self.busy {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label(egui::RichText::new(self.tr("working")).weak());
-                    });
-                }
-            });
-
-        ui.add_space(10.0);
-        let composer_fill = if !ui.visuals().dark_mode { egui::Color32::from_rgb(250, 250, 255) } else { egui::Color32::from_rgb(23, 26, 33) };
-        egui::Frame::group(ui.style())
-            .fill(composer_fill)
-            .stroke(egui::Stroke::new(1.0_f32, if self.light { egui::Color32::from_rgb(220,222,235) } else { egui::Color32::from_rgb(66,70,91) }))
-            .corner_radius(egui::CornerRadius::same(20))
-            .inner_margin(egui::Margin::same(12))
-            .show(ui, |ui| {
-                let message_hint = self.tr("message");
-                ui.add(egui::TextEdit::multiline(&mut self.input)
-                    .desired_rows(3)
-                    .desired_width(f32::INFINITY)
-                    .hint_text(message_hint)
-                    .frame(false));
-                ui.add_space(8.0);
+        if !self.attachments.is_empty() {
+            egui::ScrollArea::horizontal().id_salt("attached").show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    if ui.button(egui::RichText::new("＋").size(19.0)).on_hover_text(self.tr("attach")).clicked() {
-                        self.add_files();
-                    }
-                    if !self.attachments.is_empty() {
-                        ui.label(egui::RichText::new(format!("{} file(s)", self.attachments.len())).weak().small());
-                    }
-                    ui.separator();
-                    if self.settings.provider == "defcode-free" {
-                        egui::ComboBox::from_id_salt("chat_model").selected_text(&self.settings.model).show_ui(ui, |ui| {
-                            let mut selected = self.settings.model.clone();
-                            for model in &self.models { ui.selectable_value(&mut selected, model.clone(), model); }
-                            if selected != self.settings.model {
-                                self.settings.model = selected;
-                                self.save_settings();
-                            }
-                            if ui.button("Check available models").clicked() { self.refresh_models(); }
-                        });
-                    } else { ui.small(&self.settings.model); }
-                    egui::ComboBox::from_id_salt("interaction").selected_text(if self.interaction.is_empty() { "Chat" } else { &self.interaction }).show_ui(ui, |ui| {
-                        for (id, label) in [("", "Chat"), ("ask", "Ask"), ("plan", "Plan"), ("review", "Review"), ("fix", "Debug")] {
-                            ui.selectable_value(&mut self.interaction, id.into(), label);
+                    let mut remove = None;
+                    for (i,p) in self.attachments.iter().enumerate() {
+                        if ui.small_button(format!("× {}",p.file_name().unwrap_or_default().to_string_lossy())).clicked() {
+                            remove = Some(i);
                         }
-                    });
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if self.busy {
-                            if ui.button("Cancel").clicked() { self.cancel.store(true, Ordering::Relaxed); }
-                        } else if ui.add_enabled(!self.input.trim().is_empty(), lime_button(self.tr("send"))).clicked() {
-                            self.send_message();
-                        }
-                        ui.label(egui::RichText::new(&self.settings.mode).weak().small());
-                    });
+                    }
+                    if let Some(i) = remove {self.attachments.remove(i);}
                 });
-                if !self.attachments.is_empty() {
-                    ui.add_space(6.0);
-                    ui.horizontal_wrapped(|ui| {
-                        let mut remove = None;
-                        for (i, path) in self.attachments.iter().enumerate() {
-                            let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.display().to_string());
-                            if ui.small_button(format!("📎 {} ×", name)).clicked() { remove = Some(i); }
-                        }
-                        if let Some(i) = remove { self.attachments.remove(i); }
-                    });
+            });
+        }
+        let mut submit = false;
+        egui::Frame::NONE.inner_margin(egui::Margin::symmetric(13,10)).corner_radius(6)
+            .stroke(egui::Stroke::new(1.0,egui::Color32::from_gray(140))).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new("❯").color(gold).size(20.0));
+                let hint = if ru {"Что сделаем?"} else {self.tr("message")};
+                let enter = ui.input(|i| i.key_pressed(egui::Key::Enter) && !i.modifiers.shift);
+                let width = ui.available_width() - 172.0;
+                let edit = ui.add(egui::TextEdit::multiline(&mut self.input)
+                    .desired_width(width).desired_rows(1).hint_text(hint).frame(false)
+                    .return_key(egui::KeyboardShortcut::new(egui::Modifiers::SHIFT, egui::Key::Enter)));
+                if edit.has_focus() && enter && !self.busy { submit = true; }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if self.busy {
+                        if ui.button(if ru {"Стоп"} else {"Cancel"}).clicked() { self.cancel.store(true, Ordering::Relaxed); }
+                    } else if ui.add_enabled(!self.input.trim().is_empty(), primary_button(self.tr("send"))).clicked() {
+                        submit = true;
+                    }
+                    if ui.button("+").on_hover_text(self.tr("attach")).clicked() { self.add_files(); }
+                });
+            });
+        });
+        if submit {
+            if self.shortcut(&self.input.trim().to_owned()) { self.input.clear(); }
+            else if self.input != "/" { self.menu_open = false; self.send_message(); }
+        }
+        ui.horizontal(|ui| {
+            let build = if ru {"● Сборка"} else {"● Build"};
+            let plan = if ru {"◇ План"} else {"◇ Plan"};
+            let chosen = match self.interaction.as_str() {"plan"=>plan,""=>build,m=>m};
+            egui::ComboBox::from_id_salt("interaction").selected_text(chosen).show_ui(ui, |ui| {
+                for (id,name) in [("",build),("plan",plan),("ask","Ask"),("review","Review"),("fix","Debug")] {
+                    ui.selectable_value(&mut self.interaction,id.into(),name);
                 }
             });
-        ui.add_space(5.0);
-        ui.vertical_centered(|ui| {
-            ui.label(egui::RichText::new("DefCode can make mistakes. Check important results.").weak().size(10.0));
+            if ui.available_width()>660.0 { ui.weak(if ru {"Tab — сменить режим"} else {"Tab to switch"}); }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.button(if ru {"/ команды"} else {"/ commands"}).clicked() {
+                    if self.input == "/" {self.input.clear();}
+                    self.menu_open = !menu;
+                }
+                if self.settings.provider=="defcode-free" {
+                    egui::ComboBox::from_id_salt("chat_model").selected_text(&self.settings.model).show_ui(ui, |ui| {
+                        let mut selected = self.settings.model.clone();
+                        for model in &self.models {ui.selectable_value(&mut selected, model.clone(),model);}
+                        if selected != self.settings.model {self.settings.model=selected; self.save_settings();}
+                        if ui.button("↻ Models").clicked(){self.refresh_models();}
+                    });
+                } else {
+                    let name = if self.settings.model.is_empty() { self.tr("model") } else { &self.settings.model };
+                    if ui.small_button(format!("[{}]",name.chars().take(24).collect::<String>())).clicked() {self.page=Page::Settings;}
+                }
+                ui.weak(&self.settings.mode);
+            });
         });
     }
 
-
 }
 
-impl eframe::App for DefCodeApp {
+impl eframe::App for HeliumApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         while let Ok(event) = self.rx.try_recv() {
             match event {
@@ -816,14 +837,28 @@ impl eframe::App for DefCodeApp {
             match ctx.system_theme() { Some(egui::Theme::Light) => egui::Visuals::light(), _ => egui::Visuals::dark() }
         } else if self.light { egui::Visuals::light() } else { egui::Visuals::dark() };
         if visuals.dark_mode {
-            visuals.panel_fill = egui::Color32::from_rgb(17, 18, 22);
-            visuals.window_fill = egui::Color32::from_rgb(23, 26, 33);
+            visuals.panel_fill = egui::Color32::from_rgb(9, 9, 9);
+            visuals.window_fill = egui::Color32::from_rgb(27, 27, 27);
+        }
+        visuals.hyperlink_color = if visuals.dark_mode { ICE } else { egui::Color32::from_rgb(16,87,146) };
+        visuals.selection.bg_fill = egui::Color32::from_rgb(64,78,88);
+        visuals.text_cursor.stroke.color = AMBER;
+        if visuals.dark_mode {
+            visuals.override_text_color = Some(egui::Color32::from_gray(241));
+            visuals.widgets.inactive.bg_fill = egui::Color32::from_gray(39);
+            visuals.widgets.inactive.weak_bg_fill = egui::Color32::from_gray(39);
         }
         ctx.set_visuals(visuals);
         ctx.request_repaint_after(Duration::from_millis(if self.busy { 60 } else { 350 }));
-        if self.onboarding {
-            egui::CentralPanel::default().show(ctx, |ui| self.draw_onboarding(ui));
-            return;
+        if self.page == Page::Chat && self.quota_dialog.is_none() {
+            if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Tab)) {
+                self.interaction = if self.interaction=="plan" {String::new()} else {"plan".into()};
+            }
+            if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+                if self.busy {self.cancel.store(true,Ordering::Relaxed);}
+                else if self.input == "/" {self.input.clear();}
+                self.menu_open = false;
+            }
         }
         if unix_time() >= self.refresh_at { self.refresh_usage(); }
         if self.page == Page::Chat && self.quota_dialog.is_none() {
@@ -832,25 +867,35 @@ impl eframe::App for DefCodeApp {
 
         egui::TopBottomPanel::top("header").frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(18, 12))).show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new("✦").size(23.0).color(egui::Color32::from_rgb(155,140,255)));
-                ui.heading(egui::RichText::new("def·code").monospace().strong().size(21.0));
-                if ui.button(&self.settings.workspace).clicked() {
+                if ui.button("☰").clicked() {self.sidebar = !self.sidebar;}
+                ui.add(egui::Image::new((self.logo.id(),egui::vec2(25.0,25.0))).corner_radius(5));
+                ui.weak("helium —");
+                let workspace = PathBuf::from(&self.settings.workspace);
+                let home = env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
+                let display = home.and_then(|h| workspace.strip_prefix(h).ok().map(|p| format!("~/{}", p.display())))
+                    .unwrap_or_else(|| self.settings.workspace.clone());
+                let path = &display;
+                let short = if path.chars().count()>34 {format!("…{}",path.chars().skip(path.chars().count()-33).collect::<String>())} else {path.clone()};
+                if ui.add(egui::Button::new(short).frame(false)).on_hover_text(&self.settings.workspace).clicked() {
                     if let Some(path) = rfd::FileDialog::new().pick_folder() {
                         self.settings.workspace = path.display().to_string(); self.save_settings();
                     }
                 }
                 ui.separator();
-                if ui.button("🐾 Pet").on_hover_text("Launch the animated desktop pet").clicked() {
+                if ui.button("Pet").on_hover_text("Launch the animated desktop pet").clicked() {
                     let executable = env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf()));
                     if let Some(dir) = executable {
                         let pet = dir.join(if cfg!(windows) { "defcode-pet.exe" } else { "defcode-pet" });
                         match Command::new(pet).spawn() {
-                            Ok(_) => self.status = "DefCode Pet launched.".into(),
+                            Ok(_) => self.status = "Helium Code Pet launched.".into(),
                             Err(error) => self.status = format!("Could not launch pet: {error}"),
                         }
                     }
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.button(if self.page == Page::Chat {self.tr("settings")} else {self.tr("chat")}).clicked() {
+                        self.page = if self.page == Page::Chat {Page::Settings} else {Page::Chat};
+                    }
                     if ui.button(if self.light {"☾"} else {"☀"}).on_hover_text(self.tr("theme")).clicked() { self.system_theme = false; self.light=!self.light; }
                     egui::ComboBox::from_id_salt("language").selected_text(self.lang.to_uppercase()).show_ui(ui, |ui| {
                         for code in ["en","ru","nl","de","es","fr"] { ui.selectable_value(&mut self.lang, code.into(), code.to_uppercase()); }
@@ -860,11 +905,12 @@ impl eframe::App for DefCodeApp {
             });
         });
 
+        if self.sidebar {
         egui::SidePanel::left("workspace_navigation").resizable(false).exact_width(210.0)
-            .frame(egui::Frame::side_top_panel(&ctx.style()).fill(if ctx.style().visuals.dark_mode { egui::Color32::from_rgb(12, 14, 17) } else { egui::Color32::from_rgb(238, 241, 232) }).inner_margin(16))
+            .frame(egui::Frame::side_top_panel(&ctx.style()).fill(if ctx.style().visuals.dark_mode { egui::Color32::from_rgb(17, 17, 17) } else { egui::Color32::from_rgb(244, 244, 244) }).inner_margin(16))
             .show(ctx, |ui| {
                 ui.spacing_mut().item_spacing.y = 10.0;
-                if ui.add_enabled(!self.busy, lime_button("+ New session")).clicked() {
+                if ui.add_enabled(!self.busy, primary_button("+ New session")).clicked() {
                     self.sessions[self.current] = std::mem::take(&mut self.messages);
                     self.current = self.sessions.len();
                     self.sessions.push(Vec::new());
@@ -907,7 +953,18 @@ impl eframe::App for DefCodeApp {
                 });
             });
 
-        egui::CentralPanel::default().show(ctx, |ui| {
+        }
+        egui::CentralPanel::default().frame(egui::Frame::central_panel(&ctx.style()).inner_margin(24)).show(ctx, |ui| {
+            if ui.visuals().dark_mode {
+                let r = ui.max_rect().expand(24.0);
+                let mut mesh = egui::Mesh::default();
+                for point in [r.left_top(),r.right_top(),r.left_bottom(),r.right_bottom()] {
+                    mesh.colored_vertex(point,egui::Color32::from_gray(if point.y==r.top() {8} else {38}));
+                }
+                mesh.add_triangle(0,1,2);
+                mesh.add_triangle(1,2,3);
+                ui.painter().add(egui::Shape::mesh(mesh));
+            }
             ui.spacing_mut().item_spacing = egui::vec2(10.0, 8.0);
             match self.page {
                 Page::Chat=>self.draw_chat(ui),
@@ -917,13 +974,13 @@ impl eframe::App for DefCodeApp {
                     ui.heading(self.tr("history"));
                     egui::ScrollArea::vertical().show(ui, |ui| {
                         for message in &self.messages {
-                            ui.label(egui::RichText::new(if message.role=="user" {"You"} else {"DefCode"}).strong());
+                            ui.label(egui::RichText::new(if message.role=="user" {"You"} else {"Helium Code"}).strong());
                             ui.label(&message.text);
                             ui.separator();
                         }
                     });
                 },
-                Page::Settings=>self.draw_settings(ui),
+                Page::Settings=>{egui::ScrollArea::vertical().max_height(ui.available_height()-60.0).show(ui, |ui| self.draw_settings(ui));},
             }
             if !self.status.is_empty() { ui.separator(); ui.label(&self.status); }
         });
@@ -934,7 +991,7 @@ impl eframe::App for DefCodeApp {
         self.sessions[self.current] = self.messages.clone();
         eframe::set_value(storage, "sessions", &self.sessions);
         eframe::set_value(storage, "current", &self.current);
-        eframe::set_value(storage, "setup", &!self.onboarding);
+
         eframe::set_value(storage, "light", &self.light);
         eframe::set_value(storage, "system_theme", &self.system_theme);
         eframe::set_value(storage, "language", &self.lang);
@@ -973,8 +1030,18 @@ fn load_settings() -> Settings {
     settings
 }
 
+fn rust_client() -> Command {
+    let name = if cfg!(windows) { "defcode-rs.exe" } else { "defcode-rs" };
+    let local = env::current_exe().ok().map(|p| p.with_file_name(name));
+    Command::new(local.filter(|p| p.is_file()).unwrap_or_else(|| PathBuf::from(name)))
+}
+
 fn engine_path() -> String {
     if let Ok(path)=env::var("DEFCODE_ENGINE") { if !path.trim().is_empty() { return path; } }
+    if let Ok(exe) = env::current_exe() {
+        let local = exe.with_file_name(if cfg!(windows) {"defcode.exe"} else {"defcode"});
+        if local.is_file() {return local.to_string_lossy().into_owned();}
+    }
     let installed=if cfg!(windows) {
         env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(||PathBuf::from(".")).join("DefCode").join("venv").join("Scripts").join("defcode.exe")
     } else {
@@ -983,10 +1050,13 @@ fn engine_path() -> String {
     if installed.exists() { installed.to_string_lossy().to_string() } else if cfg!(windows) { "defcode.exe".into() } else { "defcode".into() }
 }
 
+fn icon() -> egui::IconData {
+    eframe::icon_data::from_png_bytes(include_bytes!("../../assets/defcode-icon-256.png")).expect("Helium icon")
+}
 fn main() -> eframe::Result {
     let options=eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([1180.0,780.0]).with_min_inner_size([840.0,600.0]).with_title("DefCode"),
+        viewport: egui::ViewportBuilder::default().with_inner_size([1180.0,780.0]).with_min_inner_size([840.0,600.0]).with_title("Helium Code").with_icon(icon()),
         ..Default::default()
     };
-    eframe::run_native("DefCode", options, Box::new(|cc| Ok(Box::new(DefCodeApp::new(cc)))))
+    eframe::run_native("DefCode", options, Box::new(|cc| Ok(Box::new(HeliumApp::new(cc)))))
 }

@@ -1,4 +1,4 @@
-"""Client and wire format for the DefCode Free AI gateway."""
+"""Client and wire format for the Helium Code Free AI gateway."""
 
 import json
 import os

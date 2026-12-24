@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "defcode-lite"
-version = "0.2.5"
-description = "DefCode Lite — Python AI assistant and project builder"
+version = "0.3.0"
+description = "Helium Code Lite — Python AI assistant and project builder"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [{ name = "DefCode contributors" }]
-dependencies = ["keyring>=25,<26"]
+dependencies = ["keyring>=25,<26", "prompt-toolkit>=3.0.48,<4"]
 
 [project.optional-dependencies]
 pdf = ["pypdf>=5"]
@@ -19,6 +19,7 @@ mcp = ["mcp>=1.12,<2"]
 test = ["pytest>=8"]
 
 [project.scripts]
+helium = "defcode.cli:main"
 defcode = "defcode.cli:main"
 
 [tool.setuptools.packages.find]

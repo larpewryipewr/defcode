@@ -1,13 +1,14 @@
-name: DefCode packages
+name: Helium Code packages
 
 on:
   workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 env:
-  VERSION: '0.2.5'
+  VERSION: '0.3.0'
 
 jobs:
   android:
@@ -44,7 +45,7 @@ jobs:
         run: |
           python -m pip install ".[mcp,pdf]" pyinstaller
           python -m unittest discover -s tests -v
-          pyinstaller --onefile --name defcode scripts/defcode_entry.py
+          pyinstaller --onefile --icon assets/helium.ico --name defcode scripts/defcode_entry.py
       - name: Build Rust clients
         run: |
           cargo test --manifest-path rust/Cargo.toml --locked
@@ -62,7 +63,7 @@ jobs:
           cp desktop/target/release/defcode-desktop.exe packages/DefCode-GUI-Windows.exe
           cp desktop/target/release/defcode-pet.exe packages/DefCode-Pet-Windows.exe
           cp dist/defcode.exe rust/target/release/defcode-rs.exe desktop/target/release/defcode-{desktop,pet}.exe LICENSE portable/
-          powershell -NoProfile -Command 'Compress-Archive -Path portable/* -DestinationPath packages/DefCode-0.2.5-Windows-X64.zip'
+          powershell -NoProfile -Command 'Compress-Archive -Path portable/* -DestinationPath packages/Helium-Code-0.3.0-Windows-X64.zip'
       - name: Linux DEB, RPM, AppImage and portable archive
         if: runner.os == 'Linux'
         shell: bash
@@ -76,7 +77,7 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN=1 "packages/DefCode-Full-$VERSION-x86_64.AppImage" --version
           mkdir portable
           cp dist/defcode rust/target/release/defcode-rs desktop/target/release/defcode-{desktop,pet} LICENSE portable/
-          tar -C portable -czf "packages/DefCode-$VERSION-Linux-X64.tar.gz" .
+          tar -C portable -czf "packages/Helium-Code-$VERSION-Linux-X64.tar.gz" .
       - name: macOS package and CLI binaries
         if: runner.os == 'macOS'
         shell: bash

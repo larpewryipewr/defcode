@@ -24,5 +24,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "DefCode Mobile"
+rootProject.name = "Helium Code"
 include(":app")

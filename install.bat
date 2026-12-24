@@ -5,13 +5,13 @@ set "INSTALLER=%SCRIPT_DIR%install.ps1"
 
 where powershell.exe >nul 2>nul
 if errorlevel 1 (
-    echo DefCode installer requires Windows PowerShell.
+    echo Helium Code installer requires Windows PowerShell.
     exit /b 1
 )
 
 if not exist "%INSTALLER%" (
     echo install.ps1 was not found.
-    echo Download the DefCode repository or use install.ps1 directly.
+    echo Download the Helium Code repository or use install.ps1 directly.
     exit /b 1
 )
 

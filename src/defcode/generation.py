@@ -79,7 +79,7 @@ def write_generation(payload: dict[str, Any], output_dir: str | Path) -> tuple[P
             destination.write_bytes(encoded)
             written.append(relative.as_posix())
         if not (root / "README.md").exists():
-            summary = str(payload.get("summary", "Проект создан DefCode."))
+            summary = str(payload.get("summary", "Проект создан Helium Code."))
             (root / "README.md").write_text(f"# {payload.get('name', name)}\n\n{summary}\n", encoding="utf-8")
             written.append("README.md")
     except Exception:

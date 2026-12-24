@@ -157,7 +157,7 @@ def model_catalog(config):
 
 def _free_complete(config, messages, system_prompt, images, max_tokens, on_delta, on_model, return_metadata):
     if images:
-        raise ProviderError("DefCode Free AI currently accepts text attachments only.")
+        raise ProviderError("Helium Code Free AI currently accepts text attachments only.")
     payload = {"model": config.get("model") or "auto", "max_tokens": max_tokens,
                "messages": [{"role": "system", "content": system_prompt}, *messages]}
     try:
@@ -256,7 +256,7 @@ def complete(config: dict[str, Any], messages: list[dict[str, str]], system_prom
         headers["Authorization"] = f"Bearer {key}"
     if provider == "openrouter":
         headers["HTTP-Referer"] = "https://github.com/larpewryipewr/defcode"
-        headers["X-Title"] = "DefCode"
+        headers["X-Title"] = "Helium Code"
     payload: dict[str, Any] = {
         "model": model,
         "messages": [{"role": "system", "content": system_prompt}] + _openai_messages(messages, image_list),

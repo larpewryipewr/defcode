@@ -1,8 +1,8 @@
 [package]
 name = "defcode-desktop"
-version = "0.2.5"
+version = "0.3.0"
 edition = "2021"
-description = "DefCode GUI 0.2.5 — native Rust desktop assistant"
+description = "Helium Code GUI 0.3.0 — native Rust desktop assistant"
 license = "MIT"
 
 [[bin]]

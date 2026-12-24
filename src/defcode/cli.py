@@ -1,4 +1,4 @@
-"""DefCode terminal interface with interactive settings and command aliases."""
+"""Helium Code terminal interface with interactive settings and command aliases."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from defcode import __version__
+from defcode import __version__, terminal
 from defcode.credentials import store_key, saved_key
 from defcode.attachments import AttachmentBundle, load_attachments
 from defcode.config import MODE_LIMITS, PROVIDER_PRESETS, config_dir, load_config, save_config, set_provider, set_setting
@@ -34,7 +34,7 @@ from defcode.workbench import WorkspaceError, discover_sdks, format_workspace_co
 from defcode.command_guard import assess_command
 
 SYSTEM_PROMPT = (
-    "Ты DefCode — помощник по разработке ПО. Отвечай на языке пользователя. "
+    "Ты Helium Code — помощник по разработке ПО. Отвечай на языке пользователя. "
     "Помогай проектировать, писать, объяснять и исправлять программы. "
     "Не утверждай, что код запущен или протестирован, если этого не было. "
     "Не запускай сгенерированные файлы автоматически. "
@@ -43,27 +43,12 @@ SYSTEM_PROMPT = (
 
 
 def _banner(config: dict[str, Any]) -> None:
-    """Render a compact terminal dashboard that adapts to narrow terminals."""
-    columns = shutil.get_terminal_size((82, 24)).columns
-    inner = max(36, min(76, columns - 6))
-    use_color = sys.stdout.isatty() and "NO_COLOR" not in os.environ
-    cyan = "\033[1;36m" if use_color else ""
-    reset = "\033[0m" if use_color else ""
-    rows = [
-        f"✦ DefCode Lite {__version__}",
-        "Python terminal workspace · file-aware AI assistant",
-        f"Provider : {_provider_label(config)}",
-        f"Model    : {config.get('model') or 'not selected'}",
-        f"Mode     : {config.get('mode', 'Medium')}",
-        f"Workspace: {config.get('workspace') or Path.cwd()}",
-        "Commands : :help  :settings  :plugins  :attach PATH  :quit",
-    ]
-    print()
-    print(f"{cyan}╭{'─' * (inner + 2)}╮{reset}")
-    for row in rows:
-        clipped = row if len(row) <= inner else row[:inner - 1] + "…"
-        print(f"{cyan}│ {clipped:<{inner}} │{reset}")
-    print(f"{cyan}╰{'─' * (inner + 2)}╯{reset}")
+    w = max(12, min(96, shutil.get_terminal_size((82, 24)).columns - 1))
+    print(terminal.fit("❄ helium — " + str(config.get("workspace") or Path.cwd()), w))
+    for line in [*terminal.SNOW, "", "Helium Code", ""]:
+        print(terminal.fit(line, w, True).rstrip())
+    print(terminal.fit(f"{_provider_label(config)}  ·  {config.get('model') or '[model]'}  ·  {config.get('mode')}", w).rstrip())
+    print(terminal.fit("/init   /model   @file   /plan   /help   /quit", w).rstrip())
 
 
 def _warn_bundle(bundle: AttachmentBundle) -> None:
@@ -73,6 +58,8 @@ def _warn_bundle(bundle: AttachmentBundle) -> None:
 
 def _system_prompt(plugin_context: Any, suffix: str = "") -> str:
     additions = "\n".join(plugin_context.system_additions) if plugin_context else ""
+    if os.getenv("HELIUM_RUST_CLIENT"):
+        additions += "\n" + os.getenv("HELIUM_DEF_CONTEXT", "")
     return "\n\n".join(part for part in (SYSTEM_PROMPT, additions, suffix) if part)
 
 
@@ -84,7 +71,7 @@ def _prepare_user_text(question: str, bundle: AttachmentBundle) -> str:
 
 def _request(config: dict[str, Any], messages: list[dict[str, str]], bundle: AttachmentBundle, system: str, *, stream=False, events=False) -> str:
     _warn_bundle(bundle)
-    print("DefCode Lite is thinking...\n", file=sys.stderr)
+    print("❄ Охлаждаю идеи…" if terminal.ru(config) else "Helium Code Lite is thinking...", file=sys.stderr)
     started = time.perf_counter()
     try:
         context = memory_context(config)
@@ -124,7 +111,7 @@ def _run_update() -> int:
 
 def _provider_label(config: dict[str, Any]) -> str:
     provider = str(config.get("provider", "ollama"))
-    if provider == "custom-openai" and config.get("custom_provider_name"):
+    if provider in {"custom-openai", "custom-anthropic"} and config.get("custom_provider_name"):
         return f"{config['custom_provider_name']} ({provider})"
     return PROVIDER_PRESETS.get(provider, {}).get("label", provider)
 
@@ -135,7 +122,7 @@ def _save_and_report(config: dict[str, Any]) -> None:
 
 
 def _show_settings(config: dict[str, Any]) -> None:
-    print("\n\033[1mDefCode settings\033[0m")
+    print("\n\033[1mHelium Code settings\033[0m")
     print(f"  Provider : {_provider_label(config)}")
     print(f"  Model    : {config.get('model') or '(not selected)'}")
     print(f"  Mode     : {config.get('mode', 'Medium')}")
@@ -222,7 +209,7 @@ def _custom_provider_setup(config: dict[str, Any]) -> None:
 
 def _settings_menu(config: dict[str, Any]) -> None:
     while True:
-        print("\n\033[1mDefCode · Settings\033[0m")
+        print("\n\033[1mHelium Code · Settings\033[0m")
         print(f"  Active: {_provider_label(config)} · {config.get('model') or 'no model'} · {config.get('mode')}")
         print("  1. Change provider")
         print("  2. Change model")
@@ -268,7 +255,7 @@ def _settings_menu(config: dict[str, Any]) -> None:
 
 def _plugins_menu(manager: PluginManager) -> None:
     while True:
-        print("\n\033[1mDefCode · Plugin manager\033[0m")
+        print("\n\033[1mHelium Code · Plugin manager\033[0m")
         installed = manager.list_plugins()
         if installed:
             for plugin in installed:
@@ -322,6 +309,31 @@ def _plugins_menu(manager: PluginManager) -> None:
             print("Choose 0–5.")
 
 
+def _confirm(config, title="Применить изменения?"):
+    if config.get("permission") == "allow" or config.get("_approved"):
+        return True
+    if not terminal.rich():
+        return input(title + " [y/N] ").strip().lower() in {"y","yes","да","д"}
+    print(title)
+    choice = terminal.screen(config, {}, title=title, inline=True, rows=[
+        ("1","1. Да"), ("2","2. Да, и не спрашивать до конца сессии"), ("3","3. Нет (Esc)")],
+        footer="↑↓ выбрать   Enter подтвердить   Esc отменить")
+    if choice == "2":
+        config["_approved"] = True
+    return choice in {"1","2"}
+
+
+def _preview(config, payload):
+    if not terminal.rich():
+        return True
+    for item in payload["files"]:
+        if isinstance(item, dict):
+            print("＋", item.get("path"))
+            for line in str(item.get("content", "")).splitlines()[:8]:
+                print("  +", terminal.fit(line, 88).rstrip())
+    return _confirm(config)
+
+
 def _make_generation(config: dict[str, Any], kind: str, prompt: str, bundle: AttachmentBundle, output_dir: str) -> None:
     if kind == "ready":
         format_prompt = (
@@ -344,6 +356,8 @@ def _make_generation(config: dict[str, Any], kind: str, prompt: str, bundle: Att
     try:
         answer = _request(config, [{"role": "user", "content": user}], bundle, system)
         payload = parse_generation_response(answer)
+        if not _preview(config, payload):
+            return
         root, written = write_generation(payload, output_dir)
     except (ProviderError, GenerationError, OSError, ValueError) as exc:
         print(f"Не удалось создать проект: {exc}")
@@ -369,7 +383,7 @@ def _set_workspace(config: dict[str, Any], value: str = "") -> Path:
 
 
 def _print_sdks() -> None:
-    print("\nDefCode SDK discovery (checks PATH and known environment variables; does not execute tools):")
+    print("\nHelium Code SDK discovery (checks PATH and known environment variables; does not execute tools):")
     items = discover_sdks()
     if not items:
         print("  No common SDKs detected.")
@@ -382,7 +396,7 @@ def _check_command(command: str) -> None:
     decision = assess_command(command)
     status = "RECOGNIZED" if decision.allowed else "BLOCKED / NOT RUN"
     print(f"{status}: {decision.reason}")
-    print(f"DefCode Lite {__version__} does not execute arbitrary shell commands.")
+    print(f"Helium Code Lite {__version__} does not execute arbitrary shell commands.")
 
 
 def _run_agent(config: dict[str, Any], prompt: str, workspace_override: str | None = None) -> int:
@@ -406,7 +420,7 @@ def _run_agent(config: dict[str, Any], prompt: str, workspace_override: str | No
             "sudo/admin privileges. Return only JSON with this schema: "
             '{"name":"project-name","summary":"description","entrypoint":"relative/path","files":[{"path":"relative/path","content":"complete file text"}]}. '
             "Paths must be relative; never use .. or absolute paths. Include README and build instructions. "
-            "Generated code is saved but never executed by DefCode.",
+            "Generated code is saved but never executed by Helium Code.",
         )
         user = f"User request:\n{prompt}\n\nWorkspace and SDK inventory:\n{context}"
         print(f"Workspace: {workspace}")
@@ -414,6 +428,8 @@ def _run_agent(config: dict[str, Any], prompt: str, workspace_override: str | No
         bundle = load_attachments([])
         answer = _request(config, [{"role": "user", "content": user}], bundle, system)
         payload = parse_generation_response(answer)
+        if not _preview(config, payload):
+            return 0
         root, written = write_workspace_project(payload, workspace)
     except (WorkspaceError, ProviderError, GenerationError, OSError, ValueError) as exc:
         print(f"Agent could not create the project: {exc}", file=sys.stderr)
@@ -429,7 +445,7 @@ def _run_agent(config: dict[str, Any], prompt: str, workspace_override: str | No
 def _help() -> None:
     print(
         """
-DefCode Lite commands (all command prefixes work: :, / and !):
+Helium Code Lite commands (all command prefixes work: :, / and !):
   :settings, /settings, !settings       Open settings menu
   :provider [ID]                        Choose provider
   :model [MODEL_ID]                     Change active model
@@ -454,10 +470,10 @@ DefCode Lite commands (all command prefixes work: :, / and !):
   :agent DESCRIPTION                    Scan workspace + SDKs and create files automatically
   :cmdcheck COMMAND                     Check whether a system command is blocked
   :clear                                Clear chat history
-  :update, /update, !update            Update DefCode from GitHub main
+  :update, /update, !update            Update Helium Code from GitHub main
   :agent, /agent, !agent               Create a project in the selected workspace
   :help                                 Show this help
-  :quit                                 Exit DefCode
+  :quit                                 Exit Helium Code
 
 Providers: Ollama, OpenAI/ChatGPT API, Claude Platform, GLM/Z.ai, OpenRouter, Kimi/Moonshot,
 OpenAI-compatible local API and custom OpenAI-compatible API.
@@ -548,7 +564,7 @@ def _extension(config, command, args, *, machine=False):
     try:
         if command in {"limits", "usage", "models"}:
             if command != "models" and config.get("protocol") != "free":
-                raise ValueError("Select DefCode Free AI first.")
+                raise ValueError("Select Helium Code Free AI first.")
             if command == "models":
                 result = model_catalog(config)
             else:
@@ -563,7 +579,7 @@ def _extension(config, command, args, *, machine=False):
                     print(f"{window}: {percentage:.1f}% · {quota['remaining']:,} tokens remaining · resets in {remaining // 3600}h {remaining // 60 % 60}m")
         elif command in {"free", "offline"}:
             if command == "free" and (not args or args == ["access"]):
-                print(f"Apply for DefCode Free AI: {INVITATION_URL}")
+                print(f"Apply for Helium Code Free AI: {INVITATION_URL}")
                 print("After approval, run defcode free GATEWAY_URL and defcode key.")
                 if args == ["access"]:
                     return 0
@@ -644,12 +660,29 @@ def _interactive(initial_attachments: list[str] | None = None) -> int:
     plugin_context = manager.load_enabled()
     history: list[dict[str, str]] = []
     pending_paths = list(initial_attachments or [])
-    _banner(config)
+    rich = terminal.rich()
+    state = {"plan": config.get("permission") == "plan", "count": 0}
+    sessions = [history]
+    current = 0
+    home = True
+    undo = None
+    if not rich:
+        _banner(config)
     while True:
         try:
-            line = input("\n\033[1;32mDefCode › \033[0m").strip()
+            state["count"] = (f"сообщ. {len(history)} · файлов {len(pending_paths)}" if terminal.ru(config)
+                              else f"{len(history)} msg · {len(pending_paths)} files")
+            if rich:
+                line = terminal.screen(config, state, home=home)
+                if line and not line.startswith(("/", "!", ":")):
+                    print("❯", line)
+                home = False
+            else:
+                line = input("❯ ").strip()
+            if line.startswith("@"):
+                line = "/attach " + line[1:]
         except (EOFError, KeyboardInterrupt):
-            print("\nGoodbye from DefCode.")
+            print("\nGoodbye from Helium Code.")
             return 0
         if not line:
             continue
@@ -661,7 +694,7 @@ def _interactive(initial_attachments: list[str] | None = None) -> int:
             message = _prepare_user_text(line, bundle)
             try:
                 streaming = config.get("protocol") == "free"
-                answer = _request(config, history + [{"role": "user", "content": message}], bundle, _system_prompt(plugin_context), stream=streaming)
+                answer = _request(config, history + [{"role": "user", "content": message}], bundle, _system_prompt(plugin_context, INTERACTION["plan"] if state["plan"] else ""), stream=streaming)
                 print("" if streaming else answer + "\n")
                 history.extend([{"role": "user", "content": message}, {"role": "assistant", "content": answer}])
                 history[:] = history[-20:]
@@ -690,8 +723,70 @@ def _interactive(initial_attachments: list[str] | None = None) -> int:
         if command in {"quit", "exit", "q"}:
             return 0
         if command == "help":
+            print("/setup · /connect · /plan · /build · /init · /undo · /sessions · /new · /compact · @file")
             _help()
-        elif command in {"settings", "config"} and not (command == "config" and args):
+        elif command in {"setup", "connect", "model"} and not args and rich:
+            if terminal.setup(config, 1 if command == "setup" else 2) and command == "setup":
+                state["plan"] = config.get("permission") == "plan"
+            home = not history
+        elif command in {"plan","build"} and not args:
+            state["plan"] = command == "plan"
+            print("◇ План" if state["plan"] else "● Сборка")
+        elif command in {"agent", "create", "init", "undo"} and state["plan"]:
+            print("◇ План · /build для записи файлов")
+        elif command == "init":
+            try:
+                from defcode.workbench import scan_workspace
+                root = project_path(config)
+                target = root / "HELIUM.md"
+                if target.exists() or target.is_symlink():
+                    print("HELIUM.md уже существует.")
+                    continue
+                files, _ = scan_workspace(root, max_files=60)
+                content = f"# {root.name}\n\n## Project files\n" + "".join("- " + item["path"] + "\n" for item in files)
+                content += "\n## Rules\n- Review changes and run project tests.\n"
+                print("HELIUM.md\n" + "\n".join("+ " + row for row in content.splitlines()))
+                if not _confirm(config):
+                    continue
+                with target.open("x", encoding="utf-8", newline="") as output:
+                    output.write(content)
+                undo = (target, content.encode())
+                print("✓ HELIUM.md")
+            except (OSError, WorkspaceError) as exc:
+                print(exc)
+        elif command == "undo":
+            try:
+                if not undo or undo[0].is_symlink() or undo[0].parent != project_path(config) or undo[0].read_bytes() != undo[1]:
+                    print("Нет неизменённого HELIUM.md для отмены.")
+                elif _confirm(config, "Удалить созданный HELIUM.md?"):
+                    undo[0].unlink()
+                    undo = None
+                    print("✓ /undo")
+            except OSError as exc:
+                print(exc)
+        elif command == "compact":
+            history[:] = history[-4:]
+            print(f"Контекст · {len(history)}")
+        elif command in {"new", "sessions"}:
+            if command == "new":
+                sessions.append([])
+                current = len(sessions) - 1
+            else:
+                for i, chat in enumerate(sessions):
+                    print(i + 1, chat[0]["content"][:54] if chat else "—")
+                value = args[0] if args else input("№ ")
+                if not value.isdigit() or not 1 <= int(value) <= len(sessions):
+                    continue
+                current = int(value) - 1
+            history = sessions[current]
+            pending_paths.clear()
+            for item in history:
+                print("❯" if item["role"] == "user" else "●", item["content"])
+            home = not history
+        elif command in {"plugins","pluginmenu","plugin"} and os.getenv("HELIUM_RUST_CLIENT"):
+            subprocess.run([os.environ["HELIUM_RUST_CLIENT"], "plugins", *args], check=False)
+            plugin_context = manager.load_enabled()
+        elif command in {"settings", "config", "setup", "connect"} and not (command == "config" and args):
             _settings_menu(config)
             plugin_context = manager.load_enabled()
         elif command == "update":
@@ -761,6 +856,10 @@ def _interactive(initial_attachments: list[str] | None = None) -> int:
         elif command == "clear":
             history.clear()
             print("Chat history cleared.")
+        elif command == "theme" and args and args[0] in {"light","terminal","graphite","dark"}:
+            config["theme"] = args[0]
+            save_config(config)
+            home = not history
         elif command == "plugins":
             _plugins_command(manager, args)
             plugin_context = manager.load_enabled()
@@ -786,7 +885,10 @@ def _interactive(initial_attachments: list[str] | None = None) -> int:
 
 def _setup() -> int:
     config = load_config()
-    print("Welcome to DefCode setup.")
+    if terminal.rich():
+        terminal.setup(config)
+        return 0
+    print("Welcome to Helium Code setup.")
     _pick_provider(config)
     if config.get("provider") == "custom-openai":
         _custom_provider_setup(config)
@@ -798,7 +900,7 @@ def _setup() -> int:
 
 def _doctor() -> int:
     config = load_config()
-    print(f"DefCode Lite {__version__}")
+    print(f"Helium Code Lite {__version__}")
     print(f"OS: {platform.platform()}")
     print(f"Python: {platform.python_version()}")
     print(f"Config: {config_dir()}")
@@ -813,8 +915,8 @@ def _doctor() -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="defcode", description="DefCode — terminal AI coding assistant")
-    parser.add_argument("-V", "--version", action="version", version=f"DefCode Lite {__version__}")
+    parser = argparse.ArgumentParser(prog="helium", description="Helium Code — terminal AI coding assistant")
+    parser.add_argument("-V", "--version", action="version", version=f"Helium Code Lite {__version__}")
     sub = parser.add_subparsers(dest="action")
     sub.add_parser("chat", help="interactive mode").add_argument("--attach", action="append", default=[])
     ask = sub.add_parser("ask", help="send one prompt to the active model")
@@ -854,7 +956,7 @@ def build_parser() -> argparse.ArgumentParser:
     workspace_parser.add_argument("path", nargs="?")
     sub.add_parser("pluginmenu", help="open the interactive plugin manager")
     sub.add_parser("doctor", help="check environment and configuration")
-    sub.add_parser("update", help="update DefCode from the latest GitHub main branch")
+    sub.add_parser("update", help="update Helium Code from the latest GitHub main branch")
     sub.add_parser("version", help="show version")
     return parser
 
@@ -887,7 +989,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.action == "update":
         return _run_update()
     if args.action == "version":
-        print(f"DefCode Lite {__version__}")
+        print(f"Helium Code Lite {__version__}")
         return 0
     if args.action == "config":
         config = load_config()

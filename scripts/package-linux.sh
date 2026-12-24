@@ -22,21 +22,21 @@ URL="https://github.com/larpewryipewr/defcode"
 case "$EDITION" in
   gui)
     PKG=defcode-gui; LABEL=GUI; CMD=defcode-desktop; TERMINAL=false
-    SUMMARY="DefCode GUI - native desktop assistant"
+    SUMMARY="Helium Code GUI - native desktop assistant"
     DEB_DEPENDS="libc6, libxkbcommon0, libgl1"
     RPM_REQUIRES="libxkbcommon mesa-libGL"
     DEB_RECOMMENDS="defcode-lite"
     ;;
   full)
     PKG=defcode-full; LABEL=Full; CMD=defcode-rs; TERMINAL=true
-    SUMMARY="DefCode Full - Rust terminal client"
+    SUMMARY="Helium Code Full - Rust terminal client"
     DEB_DEPENDS="libc6"
     RPM_REQUIRES=""
     DEB_RECOMMENDS="defcode-lite"
     ;;
   lite)
     PKG=defcode-lite; LABEL=Lite; CMD=defcode; TERMINAL=true
-    SUMMARY="DefCode Lite - Python CLI engine"
+    SUMMARY="Helium Code Lite - Python CLI engine"
     DEB_DEPENDS="libc6"
     RPM_REQUIRES=""
     DEB_RECOMMENDS=""
@@ -44,7 +44,7 @@ case "$EDITION" in
   *) echo "unknown edition: $EDITION" >&2; exit 2 ;;
 esac
 
-DESC="DefCode $LABEL is part of the DefCode AI coding assistant."
+DESC="Helium Code $LABEL is part of the Helium Code AI coding assistant."
 BASE="DefCode-$LABEL-$VERSION"
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(CDPATH= cd -- "$OUT_DIR" && pwd)"
@@ -55,7 +55,7 @@ desktop_entry() { # $1 = Exec command
   cat <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=DefCode $LABEL
+Name=Helium Code $LABEL
 Comment=$SUMMARY
 Exec=$1
 Icon=$PKG

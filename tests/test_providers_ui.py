@@ -54,7 +54,7 @@ class ProviderAndUiTests(unittest.TestCase):
         output = io.StringIO()
         with patch("sys.stdout", output):
             _banner(default_config())
-        self.assertIn("DefCode", output.getvalue())
+        self.assertIn("Helium Code", output.getvalue())
         self.assertNotIn("DEECODE", output.getvalue())
 
     def test_cli_prefix_aliases_change_model_mode_provider_and_open_plugin_menu(self):

@@ -21,9 +21,9 @@ fn lang() -> Lang {
 }
 fn tr(key: &str) -> &'static str {
     match (lang(), key) {
-        (Lang::Ru,"welcome")=>"Добро пожаловать в DefCode", (Lang::Nl,"welcome")=>"Welkom bij DefCode",
-        (Lang::De,"welcome")=>"Willkommen bei DefCode", (Lang::Es,"welcome")=>"Bienvenido a DefCode",
-        (Lang::Fr,"welcome")=>"Bienvenue dans DefCode", (_, "welcome")=>"Welcome to DefCode",
+        (Lang::Ru,"welcome")=>"Добро пожаловать в Helium Code", (Lang::Nl,"welcome")=>"Welkom bij Helium Code",
+        (Lang::De,"welcome")=>"Willkommen bei Helium Code", (Lang::Es,"welcome")=>"Bienvenido a Helium Code",
+        (Lang::Fr,"welcome")=>"Bienvenue dans Helium Code", (_, "welcome")=>"Welcome to Helium Code",
         (Lang::Ru,"history")=>"История", (Lang::Nl,"history")=>"Geschiedenis", (Lang::De,"history")=>"Verlauf",
         (Lang::Es,"history")=>"Historial", (Lang::Fr,"history")=>"Historique", (_, "history")=>"History",
         (Lang::Ru,"empty")=>"Пока нет сообщений", (Lang::Nl,"empty")=>"Nog geen berichten",
@@ -39,19 +39,23 @@ fn tr(key: &str) -> &'static str {
         (_, "help")=>"Commands: :attach PATH · :model ID · :mode MODE · :theme dark|light · :history · :key · :settings · :plugins · :pluginmenu · :help · :quit",
         (Lang::Ru,"attached")=>"Прикреплено", (Lang::Nl,"attached")=>"Bijgevoegd", (Lang::De,"attached")=>"Angehängt",
         (Lang::Es,"attached")=>"Adjunto", (Lang::Fr,"attached")=>"Joint", (_, "attached")=>"Attached",
-        (Lang::Ru,"thinking")=>"DefCode думает…", (Lang::Nl,"thinking")=>"DefCode denkt…",
-        (Lang::De,"thinking")=>"DefCode denkt…", (Lang::Es,"thinking")=>"DefCode está pensando…",
-        (Lang::Fr,"thinking")=>"DefCode réfléchit…", (_, "thinking")=>"DefCode is thinking…",
+        (Lang::Ru,"thinking")=>"Helium Code думает…", (Lang::Nl,"thinking")=>"Helium Code denkt…",
+        (Lang::De,"thinking")=>"Helium Code denkt…", (Lang::Es,"thinking")=>"Helium Code está pensando…",
+        (Lang::Fr,"thinking")=>"Helium Code réfléchit…", (_, "thinking")=>"Helium Code is thinking…",
         _=>"",
     }
 }
 fn engine() -> String {
-    env::var("DEFCODE_ENGINE").unwrap_or_else(|_| if cfg!(windows) {"defcode.exe".into()} else {"defcode".into()})
+    env::var("DEFCODE_ENGINE").unwrap_or_else(|_| {
+        let name = if cfg!(windows) {"defcode.exe"} else {"defcode"};
+        env::current_exe().ok().map(|p| p.with_file_name(name)).filter(|p| p.is_file())
+            .map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|| name.into())
+    })
 }
 fn call_engine(args: &[String]) -> i32 {
     match Command::new(engine()).args(args).stdin(Stdio::inherit()).stdout(Stdio::inherit()).stderr(Stdio::inherit()).status() {
         Ok(s)=>s.code().unwrap_or(1),
-        Err(e)=>{eprintln!("DefCode engine could not be started: {e}"); eprintln!("Install the Python engine first, then retry.");127}
+        Err(e)=>{eprintln!("Helium Code engine could not be started: {e}"); eprintln!("Install the Python engine first, then retry.");127}
     }
 }
 fn parse_words(s: &str) -> Vec<String> {
@@ -84,7 +88,7 @@ fn plugin_enabled_marker(path: &std::path::Path) -> PathBuf {
 fn plugin_list() {
     let dir = rust_plugin_dir();
     if let Err(e) = fs::create_dir_all(&dir) { eprintln!("Cannot open plugin directory: {e}"); return; }
-    println!("DefCode Full · Rust Plugin Manager");
+    println!("Helium Code Full · Rust Plugin Manager");
     println!("Folder: {}", dir.display());
     let Ok(items) = fs::read_dir(&dir) else { return };
     let mut any = false;
@@ -125,7 +129,7 @@ fn install_rust_plugin(raw: &str) -> Result<String, String> {
         fs::copy(source, &dest).map_err(|e| e.to_string())?;
         return Ok(format!("{name}.def (portable DEF)"));
     }
-    if ext != "rs" && ext != "rust" { return Err("DefCode Full accepts .DEF and .RUST plugins. Python .PY plugins belong to DefCode Lite.".into()); }
+    if ext != "rs" && ext != "rust" { return Err("Helium Code Full accepts .DEF and .RUST plugins. Python .PY plugins belong to Helium Code Lite.".into()); }
     let dest = if cfg!(windows) { dir.join(format!("{raw_name}.exe")) } else { dir.join(&raw_name) };
     if dest.exists() { return Err(format!("Plugin {raw_name} already exists.")); }
     println!("Compile the reviewed Rust source? Type COMPILE to confirm.");
@@ -202,7 +206,8 @@ fn add_def_context(prompt: &str) -> String {
 
 fn render(theme: Theme, attached: &[String]) {
     let accent = if theme == Theme::Dark { "\x1b[96m" } else { "\x1b[34m" };
-    println!("\n{accent}DefCode Full\x1b[0m  /  Rust {VERSION}");
+    println!("\n       ╲ │ ╱\n ╲_     ╲│╱     _╱\n ╱ ‾‾───╲│╱───‾‾ ╲\n ╲ __───╱│╲───__ ╱\n ╱‾     ╱│╲     ‾╲\n       ╱ │ ╲");
+    println!("\n{accent}Helium Code Full\x1b[0m  /  Rust {VERSION}");
     println!("{}", tr("help"));
     if !attached.is_empty() {
         println!("{} ({})", tr("attached"), attached.len());
@@ -214,7 +219,7 @@ fn run_repl()->i32 {
     let mut history:Vec<String>=Vec::new(); let mut attachments:Vec<String>=Vec::new();
     render(theme, &attachments);
     loop {
-        print!("\x1b[1;36mDefCode › \x1b[0m");
+        print!("\x1b[1;33m❯ \x1b[0m");
         if io::stdout().flush().is_err(){return 1}
         let mut line=String::new(); match io::stdin().read_line(&mut line){Ok(0)=>return 0,Ok(_)=>{},Err(e)=>{eprintln!("{e}");return 1}}
         let input=line.trim(); if input.is_empty(){continue}
@@ -275,7 +280,7 @@ fn run_repl()->i32 {
                 let code=call_engine(&call);
                 if code == 0 { attachments.clear(); }
                 history.push(format!("> {input}"));
-                if code!=0 {println!("DefCode returned exit code {code}");}
+                if code!=0 {println!("Helium Code returned exit code {code}");}
             }
         }
     }
@@ -284,7 +289,20 @@ trait ExpandHome { fn expand_home(&self)->PathBuf; }
 impl ExpandHome for PathBuf { fn expand_home(&self)->PathBuf { let s=self.to_string_lossy(); if s=="~" {if let Ok(h)=env::var("HOME"){return PathBuf::from(h)}} if let Some(rest)=s.strip_prefix("~/"){if let Ok(h)=env::var("HOME"){return PathBuf::from(h).join(rest)}} self.clone() } }
 fn main(){
     let args:Vec<String>=env::args().skip(1).collect();
-    if args.iter().any(|a|a=="--version"||a=="-V"){println!("DefCode Full {VERSION}");return}
-    if args.iter().any(|a|a=="--help"||a=="-h"){println!("DefCode Rust UI\nUsage: defcode-rs [--version|--help]\nCommands inside: :attach PATH, :theme dark|light, :model ID, :mode MODE, :plugins, :quit");return}
-    let code=if args.is_empty(){run_repl()}else if args[0]=="plugins" { rust_plugin_command(&args[1..]); 0 } else if args[0]=="pluginmenu" { rust_plugin_command(&[]); 0 } else {call_engine(&args)}; if code!=0{std::process::exit(code)}
+    if args.iter().any(|a|a=="--version"||a=="-V"){println!("Helium Code Full {VERSION}");return}
+    if args.iter().any(|a|a=="--help"||a=="-h"){println!("Helium Code Rust UI\nUsage: defcode-rs [--version|--help]\nCommands inside: :attach PATH, :theme dark|light, :model ID, :mode MODE, :plugins, :quit");return}
+    if args.is_empty() {
+        // Use the same keyboard renderer and session history as Lite. Native
+        // plugin commands return to this executable, including in portable builds.
+        if let Ok(exe) = env::current_exe() {
+            if let Ok(status) = Command::new(engine()).arg("chat")
+                .env("HELIUM_RUST_CLIENT",exe)
+                .env("HELIUM_DEF_CONTEXT",add_def_context(""))
+                .status() {
+                std::process::exit(status.code().unwrap_or(1));
+            }
+        }
+        eprintln!("Helium Code · native console (shared engine unavailable)");
+    }
+    let code=if args.is_empty() || args[0]=="--native" {run_repl()}else if args[0]=="plugins" { rust_plugin_command(&args[1..]); 0 } else if args[0]=="pluginmenu" { rust_plugin_command(&[]); 0 } else {call_engine(&args)}; if code!=0{std::process::exit(code)}
 }

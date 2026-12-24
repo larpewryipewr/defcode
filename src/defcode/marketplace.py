@@ -64,7 +64,7 @@ def install_def(entry):
     version = entry.get("defcode_min")
     if version and (not isinstance(version, str) or not re.fullmatch(r"\d+\.\d+\.\d+", version)
                     or tuple(map(int, version.split("."))) > tuple(map(int, __version__.split(".")))):
-        raise ValueError("Plugin requires a different version of DefCode.")
+        raise ValueError("Plugin requires a different version of Helium Code.")
     digest = str(entry.get("sha256", ""))
     if not re.fullmatch(r"[0-9a-f]{64}", digest):
         raise ValueError("Catalog entry has no valid SHA-256.")

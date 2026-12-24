@@ -1,3 +1,5 @@
+> Helium Code 0.3.0 • [Current setup guide](../README.md). The following notes describe an earlier version.
+
 # DefCode Desktop 0.1.9
 
 Native desktop GUI written in Rust with eframe/egui. It is a separate application from the terminal UI and builds for Linux and Windows.

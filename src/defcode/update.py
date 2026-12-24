@@ -1,4 +1,4 @@
-"""Safe self-update from the official DefCode source repository."""
+"""Safe self-update from the official Helium Code source repository."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 UPDATE_URL = "https://github.com/larpewryipewr/defcode/archive/refs/heads/main.zip"
 MAX_ARCHIVE_BYTES = 30 * 1024 * 1024
 MAX_EXTRACTED_BYTES = 80 * 1024 * 1024
-USER_AGENT = "DefCode-Updater"
+USER_AGENT = "Helium-Code-Updater"
 
 
 class UpdateError(RuntimeError):
@@ -73,16 +73,24 @@ def _extract_source(payload: bytes, destination: Path) -> Path:
             raise UpdateError(f"Could not extract update: {exc}") from exc
     root = destination / next(iter(top_level))
     if not (root / "pyproject.toml").is_file() or not (root / "src" / "defcode" / "cli.py").is_file():
-        raise UpdateError("Downloaded source is missing required DefCode files.")
+        raise UpdateError("Downloaded source is missing required Helium Code files.")
     return root
 
 
 def update_defcode() -> None:
-    print("DefCode: checking for updates...")
+    if getattr(sys, "frozen", False):
+        raise UpdateError("Portable build: install an updated Helium Code archive.")
+    print("Helium Code: checking for updates...")
     payload = _download_archive()
     with tempfile.TemporaryDirectory(prefix="defcode-update-") as temporary:
         source_dir = _extract_source(payload, Path(temporary))
-        print("DefCode: installing the latest version in this Python environment...")
+        import tomllib
+        from defcode import __version__
+        with (source_dir / "pyproject.toml").open("rb") as metadata:
+            incoming = tomllib.load(metadata).get("project", {}).get("version")
+        if incoming and tuple(map(int, incoming.split("."))) < tuple(map(int, __version__.split("."))):
+            raise UpdateError(f"GitHub main is older ({incoming}). Keeping Helium Code {__version__}.")
+        print("Helium Code: installing the latest version in this Python environment...")
         command = [sys.executable, "-m", "pip", "install", "--upgrade", "--force-reinstall", str(source_dir)]
         try:
             subprocess.run(command, check=True)
@@ -90,4 +98,4 @@ def update_defcode() -> None:
             raise UpdateError(f"pip failed with exit code {exc.returncode}. No uninstall command was run.") from exc
         except OSError as exc:
             raise UpdateError(f"Could not start pip: {exc}") from exc
-    print("DefCode updated. Close this session and start 'defcode' again.")
+    print("Helium Code updated. Close this session and start 'defcode' again.")

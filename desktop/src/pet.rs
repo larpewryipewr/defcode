@@ -24,7 +24,7 @@ impl PetApp {
         let (tx, rx) = mpsc::channel();
         Self {
             input: String::new(),
-            answer: "Привет! Я питомец DefCode. Напиши мне задачу.".into(),
+            answer: "Привет! Я питомец Helium Code. Напиши мне задачу.".into(),
             attachments: Vec::new(),
             busy: false,
             walking: true,
@@ -38,6 +38,10 @@ impl PetApp {
     fn engine() -> String {
         if let Ok(path) = env::var("DEFCODE_ENGINE") {
             if !path.trim().is_empty() { return path; }
+        }
+        if let Ok(exe) = env::current_exe() {
+            let local = exe.with_file_name(if cfg!(windows) {"defcode.exe"} else {"defcode"});
+            if local.is_file() {return local.to_string_lossy().into_owned();}
         }
         if cfg!(windows) {
             env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."))
@@ -71,7 +75,7 @@ impl PetApp {
                     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
                     let stats = stderr.lines().find(|line| line.starts_with("Request stats:")).unwrap_or("").trim();
                     let notices = stderr.lines()
-                        .filter(|line| !line.starts_with("DefCode Lite is thinking") && !line.starts_with("Request stats:"))
+                        .filter(|line| !line.starts_with("Helium Code Lite is thinking") && !line.starts_with("❄ Охлаждаю") && !line.starts_with("Request stats:"))
                         .collect::<Vec<_>>().join("\n");
                     if output.status.success() {
                         let mut answer = stdout;
@@ -79,14 +83,14 @@ impl PetApp {
                         if !stats.is_empty() { answer.push_str("\n\n⏱ "); answer.push_str(stats); }
                         answer
                     } else if !notices.is_empty() {
-                        format!("DefCode error: {notices}")
+                        format!("Helium Code error: {notices}")
                     } else if !stdout.is_empty() {
                         stdout
                     } else {
                         "Запрос не выполнен: движок не вернул сообщение об ошибке.".into()
                     }
                 }
-                Err(error) => format!("Не удалось запустить DefCode Lite: {error}. Сначала установи Python engine."),
+                Err(error) => format!("Не удалось запустить Helium Code Lite: {error}. Сначала установи Python engine."),
             };
             let _ = tx.send(response);
         });
@@ -118,7 +122,7 @@ impl PetApp {
 impl eframe::App for PetApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         if let Ok(answer) = self.rx.try_recv() {
-            self.mood = if answer.starts_with("DefCode error:") || answer.starts_with("API error:") {
+            self.mood = if answer.starts_with("Helium Code error:") || answer.starts_with("API error:") {
                 Mood::Sad
             } else {
                 Mood::Happy
@@ -140,7 +144,7 @@ impl eframe::App for PetApp {
 
         egui::CentralPanel::default().frame(panel).show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new("✦ DefCode Pet").strong().size(16.0)
+                ui.label(egui::RichText::new("✦ Helium Code Pet").strong().size(16.0)
                     .color(egui::Color32::from_rgb(180, 164, 255)));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.small_button("×").on_hover_text("Close pet").clicked() {
@@ -228,7 +232,7 @@ impl eframe::App for PetApp {
                 ui.label(egui::RichText::new(&self.answer).size(12.0));
             });
             ui.add(egui::TextEdit::singleline(&mut self.input)
-                .hint_text(if self.busy { "DefCode is working…" } else { "Напиши питомцу задачу…" })
+                .hint_text(if self.busy { "Helium Code is working…" } else { "Напиши питомцу задачу…" })
                 .desired_width(f32::INFINITY));
             ui.horizontal(|ui| {
                 if ui.button("＋ Файлы").clicked() {
@@ -260,11 +264,11 @@ fn main() -> eframe::Result {
             .with_inner_size([340.0, 330.0])
             .with_min_inner_size([300.0, 300.0])
             .with_position([24.0, 70.0])
-            .with_title("DefCode Pet")
+            .with_title("Helium Code Pet").with_icon(eframe::icon_data::from_png_bytes(include_bytes!("../../assets/defcode-icon-256.png")).expect("Helium icon"))
             .with_decorations(false)
             .with_transparent(true)
             .with_window_level(egui::WindowLevel::AlwaysOnTop),
         ..Default::default()
     };
-    eframe::run_native("DefCode Pet", options, Box::new(|_| Ok(Box::new(PetApp::new()))))
+    eframe::run_native("Helium Code Pet", options, Box::new(|_| Ok(Box::new(PetApp::new()))))
 }

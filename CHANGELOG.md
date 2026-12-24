@@ -1,3 +1,7 @@
+# Helium Code 0.3.0
+
+Graphite theme, snowflake launcher icons, shared terminal menu and guided provider setup, session switching, project notes, desktop shortcuts and a compact Android chat. Legacy commands and settings paths are retained.
+
 # DefCode 0.2.5 — Free Intelligence Update
 
 - Link the invitation portal from CLI, Desktop, Mobile, and release notes. Prefer the verified GLM 5.3 Flash, DeepSeek V4 Flash 0731, and Qwen model IDs.

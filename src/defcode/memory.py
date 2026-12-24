@@ -1,4 +1,4 @@
-"""Local project notes. User-approved notes and DEFCODE.md provide context."""
+"""Local project notes. User-approved notes and HELIUM.md provide context."""
 
 import os
 import sqlite3
@@ -41,7 +41,9 @@ def memory(config, operation="list", name=None, text=None):
 
 
 def context(config):
-    path = project_path(config) / "DEFCODE.md"
+    path = project_path(config) / "HELIUM.md"
+    if not path.exists():
+        path = project_path(config) / "DEFCODE.md"
     notes = []
     if not path.is_symlink() and path.is_file():
         with path.open(encoding="utf-8", errors="replace") as stream:

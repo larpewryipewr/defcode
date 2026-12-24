@@ -94,7 +94,7 @@ async def _discover(server):
             if not executable:
                 raise ValueError("MCP executable not found.")
             with tempfile.TemporaryDirectory(prefix="defcode-mcp-") as directory, open(os.devnull, "w") as log:
-                # The SDK inherits a small set of OS essentials. DefCode does not forward API-key variables.
+                # The SDK inherits a small set of OS essentials. Helium Code does not forward API-key variables.
                 params = StdioServerParameters(command=executable, args=server.get("args", []), cwd=directory)
                 async with stdio_client(params, errlog=log) as (read, write):
                     return await tools(read, write)
@@ -129,7 +129,7 @@ def manage(args):
             try:
                 result = asyncio.run(_discover(servers[name]))
             except ImportError:
-                raise ValueError("Install the DefCode MCP extra: pip install 'defcode-lite[mcp]'.") from None
+                raise ValueError("Install the Helium Code MCP extra: pip install 'defcode-lite[mcp]'.") from None
             except Exception:
                 raise ValueError("MCP negotiation timed out or the server returned an invalid response.") from None
             print(json.dumps(result, indent=2, ensure_ascii=False))

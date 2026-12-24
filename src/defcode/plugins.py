@@ -43,8 +43,8 @@ class PluginContext:
 class PluginManager:
     """Plugin store for portable DEF manifests and trusted Python extensions.
 
-    DEF is data-only JSON and can be shared with DefCode Full and DefCode Lite.
-    PY plugins are executable Python and are supported by DefCode Lite only.
+    DEF is data-only JSON and can be shared with Helium Code Full and Helium Code Lite.
+    PY plugins are executable Python and are supported by Helium Code Lite only.
     """
 
     def __init__(self, base_dir: Path):
@@ -141,7 +141,7 @@ class PluginManager:
                 }
                 (destination / "plugin.json").write_text(json.dumps(generated, indent=2) + "\n", encoding="utf-8")
                 return name
-            raise ValueError("DefCode Lite принимает .DEF, .PY или папку с plugin.json. .RUST предназначен для DefCode Full.")
+            raise ValueError("Helium Code Lite принимает .DEF, .PY или папку с plugin.json. .RUST предназначен для Helium Code Full.")
         if not source_path.is_dir():
             raise ValueError("Укажи существующий .DEF/.PY файл или папку плагина.")
         manifest = self._manifest(source_path)

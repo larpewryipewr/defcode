@@ -1,4 +1,4 @@
-"""WSGI gateway for a sponsored DefCode Free AI deployment."""
+"""WSGI gateway for a sponsored Helium Code Free AI deployment."""
 
 import hashlib
 import hmac
@@ -100,7 +100,7 @@ class Gateway:
 
         account = self.account(env)
         if account is None:
-            return error(401, "A DefCode gateway invitation is required.")
+            return error(401, "A Helium Code gateway invitation is required.")
         path, method = env["PATH_INFO"], env["REQUEST_METHOD"]
         now = int(time.time())
         if (path, method) == ("/v1/usage", "GET"):

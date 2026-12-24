@@ -1,8 +1,8 @@
 [package]
 name = "defcode-rs"
-version = "0.2.5"
+version = "0.3.0"
 edition = "2021"
-description = "DefCode Full — Rust terminal client"
+description = "Helium Code Full — Rust terminal client"
 license = "MIT"
 readme = "README.md"
 
