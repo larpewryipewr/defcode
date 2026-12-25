@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Helium Code — ИИ-агент для разработки</title>
+  <meta name="description" content="Helium Code от Def Group. Пишите и проверяйте код в терминале, на компьютере и Android. Подключайте локальные модели или свой API.">
+  <meta name="theme-color" content="#f5f9ff">
+  <link rel="icon" href="media/icon.png">
+  <link rel="preload" href="media/latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="mountains.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body id="top">
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="icons">
+  <symbol id="github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .7a11.5 11.5 0 0 0-3.63 22.41c.58.1.79-.25.79-.56v-2.14c-3.21.7-3.89-1.36-3.89-1.36-.52-1.34-1.28-1.7-1.28-1.7-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.56-.29-5.26-1.28-5.26-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a10.96 10.96 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05a4.48 4.48 0 0 1 1.19 3.1c0 4.43-2.7 5.39-5.27 5.67.42.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .7Z"/></symbol>
+  <symbol id="save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-2v15c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2Zm0 0v15"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.3" ry="9.5"/><path d="M2.5 12h19"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+  <symbol id="copyIcon" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+  <symbol id="terminal" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m9 0h7"/></symbol>
+  <symbol id="desktop" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/></symbol>
+  <symbol id="android" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18.5h2"/></symbol>
+  <symbol id="menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+</svg>
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="#top"><img src="media/icon.png" width="36" height="36" alt="">Helium Code</a>
+    <nav id="nav" aria-label="Навигация">
+      <a href="#preview" data-en="Interface">Интерфейс</a>
+      <a href="#download" data-en="Downloads">Скачать</a>
+      <a href="#start" data-en="Quick start">Быстрый старт</a>
+    </nav>
+    <div class="tools">
+      <button id="lang" aria-label="Switch to English"><svg><use href="#globe"/></svg><span>RU</span></button>
+      <a class="github" href="https://github.com/larpewryipewr/defcode" aria-label="GitHub"><svg><use href="#github"/></svg><span>GitHub</span><svg><use href="#arrow"/></svg></a>
+      <button class="toggle" aria-expanded="false" aria-controls="nav" aria-label="Меню"><svg><use href="#menu"/></svg></button>
+    </div>
+  </div>
+</header>
+<main>
+<section class="hero">
+  <div class="sky" aria-hidden="true"><canvas id="mountains"></canvas></div>
+  <div class="intro">
+    <div class="release"><i></i>v0.3.0.1 <b>/</b> OPEN SOURCE</div>
+    <h1>Helium Code<span></span></h1>
+    <p data-en="An AI coding agent for your terminal, desktop and Android. Use local models or connect your own API.">ИИ-агент для кода в терминале, на ПК и Android. <br>Работает с локальными моделями и вашим API.</p>
+    <div class="actions">
+      <a class="button primary" href="#download"><svg><use href="#save"/></svg><span data-en="Download">Скачать</span></a>
+      <a class="button secondary" href="https://github.com/larpewryipewr/defcode#readme"><svg><use href="#book"/></svg><span data-en="Documentation">Документация</span></a>
+    </div>
+  </div>
+  <div id="preview" class="showcase">
+    <div class="window">
+      <div class="toolbar">
+        <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="switcher" role="group" aria-label="Платформа">
+          <button data-view="terminal" aria-pressed="true"><svg><use href="#terminal"/></svg><span data-en="Terminal">Терминал</span></button>
+          <button data-view="desktop" aria-pressed="false"><svg><use href="#desktop"/></svg><span data-en="Desktop">ПК</span></button>
+          <button data-view="android" aria-pressed="false"><svg><use href="#android"/></svg>Android</button>
+        </div>
+        <button id="zoom" aria-label="Увеличить"><svg><use href="#expand"/></svg></button>
+      </div>
+      <div class="stage">
+        <img id="shot" src="media/terminal.png" alt="Helium Code · Терминал">
+      </div>
+    </div>
+  </div>
+</section>
+<section class="content" id="download">
+  <div class="eyebrow">01&nbsp; / &nbsp;<span data-en="Downloads">Загрузки</span></div>
+  <h2 data-en="Download Helium Code">Скачать Helium Code</h2>
+  <div class="downloads">
+    <article>
+      <h3><svg><use href="#desktop"/></svg>Linux <small>x86_64</small></h3>
+      <p data-en="Portable desktop app and terminal. Includes the engine.">Приложение для ПК и терминал. Движок уже в комплекте.</p>
+      <a class="dl" id="linux" href="https://github.com/larpewryipewr/defcode/releases/download/v0.3.0.1/Helium-Code-0.3.0.1-Linux-X64.tar.gz"><svg><use href="#save"/></svg><span data-en="Download .tar.gz">Скачать .tar.gz</span><small>49.3 MB</small></a>
+    </article>
+    <article>
+      <h3><svg><use href="#android"/></svg>Android <small>8.0+</small></h3>
+      <p data-en="Test APK. Updating an existing app requires the same signing key.">Тестовый APK. Для обновления поверх старой версии подписи должны совпадать.</p>
+      <a class="dl" href="https://github.com/larpewryipewr/defcode/releases/download/v0.3.0.1/Helium-Code-Mobile-0.3.0.1.apk"><svg><use href="#save"/></svg><span data-en="Download APK">Скачать APK</span><small>8.9 MB</small></a>
+    </article>
+    <article>
+      <h3><svg><use href="#desktop"/></svg>Windows <small>x64</small></h3>
+      <p data-en="Extract the ZIP to run the desktop app or terminal without installation.">Распакуйте ZIP и запустите приложение или терминал без установки.</p>
+      <a class="dl" href="https://github.com/larpewryipewr/defcode/releases/download/v0.3.0.1/Helium-Code-0.3.0.1-Windows-X64.zip"><svg><use href="#save"/></svg><span data-en="Download ZIP">Скачать ZIP</span><small>29.5 MB</small></a>
+    </article>
+  </div>
+  <p style="display:flex;gap:24px;margin-top:22px;font-size:14px"><a href="https://github.com/larpewryipewr/defcode/archive/refs/tags/v0.3.0.1.zip" data-en="Source code ↗">Исходники ↗</a><a href="https://github.com/larpewryipewr/defcode/releases/tag/v0.3.0.1" data-en="macOS and all builds ↗">macOS и все сборки ↗</a></p>
+  <details class="hash"><summary data-en="Verify downloads · SHA-256">Проверить файлы · SHA-256</summary>
+    <p>Linux <code>5e28d967854a98d091d538d83ef8c8cab3a261c65e147c6768d927e39d33bb2f</code></p>
+    <p>Windows <code>740b311ce81404981e27672c4fcfd79b9ea56341b540cd800259f2562ca31b86</code></p>
+    <p>Android <code>47b178c0f03802c1694f30bdc8ff7d2a03cc09d8bf330f955d7e784ed7a5fb96</code></p>
+  </details>
+</section>
+<section class="content start" id="start">
+  <div class="eyebrow">02&nbsp; / &nbsp;<span data-en="Quick start">Быстрый старт</span></div>
+  <h2 data-en="Your first session">Первая сессия</h2>
+  <div class="guide">
+    <div>
+      <div class="platforms" role="group" aria-label="Установка">
+        <button aria-pressed="true" data-guide="linux">Linux</button>
+        <button aria-pressed="false" data-guide="windows">Windows</button>
+        <button aria-pressed="false" data-guide="android">Android</button>
+      </div>
+      <p id="instructions"></p>
+    </div>
+    <div class="snippet">
+      <div><span id="shell">bash</span><button id="copy" aria-label="Копировать"><span></span><svg><use href="#copyIcon"/></svg></button></div>
+      <pre><code id="commands"></code></pre>
+    </div>
+  </div>
+  <div class="faq">
+    <details><summary data-en="Which models can I use?">Какие модели можно подключить?</summary>
+      <p data-en="On desktop and in the terminal, choose Ollama for local inference or connect providers like OpenAI, Claude or OpenRouter. Android supports OpenAI-compatible HTTPS endpoints with streaming.">На ПК и в терминале можно использовать локальный Ollama, а также OpenAI, Claude, OpenRouter и другие сервисы. На Android подойдёт совместимый с OpenAI сервер с HTTPS и потоковыми ответами.</p></details>
+    <details><summary data-en="Where does my code go?">Куда отправляется мой код?</summary>
+      <p data-en="Your prompt, attachments and enabled context go to the provider you select. To work locally, use a local server. Never include secrets in your prompts or files.">Запрос, вложения и включённый контекст получает выбранный вами провайдер. Для локальной работы укажите сервер на своём компьютере. Не прикладывайте к запросу пароли и ключи.</p></details>
+    <details><summary data-en="What changed since DefCode?">Что изменилось после DefCode?</summary>
+      <p data-en="Helium Code is the new name for DefCode. The desktop app and terminal retain the previous configuration paths. The old commands defcode and defcode-rs still work.">Helium Code — новое название DefCode. Терминал и приложение на ПК используют прежние пути к настройкам. Команды defcode и defcode-rs по-прежнему работают.</p></details>
+  </div>
+</section>
+</main>
+<footer><div class="wrap"><a class="brand" href="#top"><img src="media/icon.png" width="29" height="29" alt="">Helium Code</a><span>© 2026 Def Group</span><a href="https://github.com/larpewryipewr/defcode/blob/main/LICENSE">MIT</a><a href="https://github.com/larpewryipewr/defcode/issues" data-en="Report an issue">Сообщить об ошибке</a></div></footer>
+<dialog id="viewer"><button class="close" aria-label="Закрыть"><svg><use href="#close"/></svg></button><img alt=""></dialog>
+</body>
+</html>
