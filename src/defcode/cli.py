@@ -628,7 +628,11 @@ def _github_command(config, args):
         print(question)
         return input("Type YES: ").strip() == "YES"
     try:
-        if args == ["login"]:
+        if args in (["connect"], ["login"]):
+            github.connect(lambda message: print(message, flush=True))
+            print("GitHub connected.", flush=True)
+            return 0, None
+        if args == ["token"]:
             with warnings.catch_warnings():
                 warnings.simplefilter("error", getpass.GetPassWarning)
                 secret = getpass.getpass("GitHub token (fine-grained, only the repositories you need): ")

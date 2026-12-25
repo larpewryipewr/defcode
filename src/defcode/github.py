@@ -8,19 +8,24 @@ import os
 import re
 import shutil
 import subprocess
+import time
+import webbrowser
 from pathlib import Path
 from typing import Any, Callable
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
-from defcode.credentials import saved_key
+from defcode.credentials import saved_key, store_key
 
 API = "https://api.github.com"
+# Public identifier of the Helium Code OAuth App. The device flow needs no client secret.
+CLIENT_ID = "Ov23libDh1748sNhLtxJ"
 ACCOUNT = {"provider": "github", "base_url": API, "api_key_env": "GITHUB_TOKEN"}
 MAX_BYTES = 100_000
 USAGE = """github commands (OWNER/REPO or a github.com URL):
-  github login | status
+  github connect                   sign in through the browser
+  github token | status            paste a personal token / show the account
   github repo REPO                 repository summary
   github ls REPO [PATH]            list files
   github cat REPO PATH             show a file
@@ -38,6 +43,51 @@ class GitHubError(RuntimeError):
 
 def token() -> str:
     return (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip() or saved_key(ACCOUNT)
+
+
+def _oauth(path: str, fields: dict[str, str]) -> dict[str, Any]:
+    request = Request(f"https://github.com/login/{path}", data=urlencode(fields).encode(),
+                      headers={"Accept": "application/json", "User-Agent": "Helium-Code"})
+    try:
+        with urlopen(request, timeout=30) as response:
+            return json.load(response)
+    except HTTPError as exc:
+        try:
+            return json.load(exc)
+        except ValueError:
+            raise GitHubError(f"GitHub sign-in failed: HTTP {exc.code}.") from exc
+    except (URLError, TimeoutError, OSError, ValueError) as exc:
+        raise GitHubError(f"Could not reach GitHub: {exc}") from exc
+
+
+def connect(show: Callable[[str], None]) -> None:
+    """OAuth device flow: the user enters a short code in the browser."""
+    start = _oauth("device/code", {"client_id": CLIENT_ID, "scope": "repo"})
+    if "device_code" not in start:
+        if start.get("error") == "device_flow_disabled":
+            raise GitHubError("Device Flow is disabled for this OAuth App. Its owner must enable it in the app settings.")
+        raise GitHubError(f"GitHub sign-in failed: {start.get('error_description') or start.get('error')}")
+    show(f"Open {start['verification_uri']} and enter the code {start['user_code']}")
+    webbrowser.open(start["verification_uri"])
+    interval = int(start.get("interval", 5))
+    deadline = time.monotonic() + int(start.get("expires_in", 900))
+    while time.monotonic() < deadline:
+        time.sleep(interval)
+        reply = _oauth("oauth/access_token", {
+            "client_id": CLIENT_ID, "device_code": start["device_code"],
+            "grant_type": "urn:ietf:params:oauth:grant-type:device_code"})
+        if reply.get("access_token"):
+            try:
+                store_key(ACCOUNT, reply["access_token"])
+            except ValueError as exc:
+                raise GitHubError(f"{exc} Alternatively set GITHUB_TOKEN.") from None
+            return
+        error = reply.get("error")
+        if error == "slow_down":
+            interval += 5
+        elif error != "authorization_pending":
+            raise GitHubError(f"GitHub sign-in failed: {reply.get('error_description') or error}")
+    raise GitHubError("The sign-in code expired. Run github connect again.")
 
 
 def parse_repo(value: str) -> str:
@@ -77,7 +127,7 @@ def api(path: str, *, data: dict[str, Any] | None = None, accept: str = "applica
         with urlopen(request, timeout=30) as response:
             body = response.read(2_000_000).decode("utf-8", errors="replace")
     except HTTPError as exc:
-        hint = " Run: helium github login" if exc.code in {401, 403, 404} and not auth else ""
+        hint = " Run: helium github connect" if exc.code in {401, 403, 404} and not auth else ""
         try:
             message = json.loads(exc.read())["message"]
         except (ValueError, KeyError, TypeError):
@@ -131,7 +181,7 @@ def run(args: list[str], workspace: Path, confirm: Callable[[str], bool]) -> tup
     action, rest = args[0].lower(), args[1:]
     if action == "status":
         if not token():
-            return "No GitHub token. Public repositories work; run: helium github login", None
+            return "No GitHub token. Public repositories work; run: helium github connect", None
         return f"Signed in to GitHub as {api('/user')['login']}.", None
     if not rest:
         raise GitHubError(USAGE)

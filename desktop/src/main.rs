@@ -299,16 +299,25 @@ impl HeliumApp {
         std::thread::spawn(move || { let _ = tx.send(Event::Usage(engine_json(&["usage", "--json"]))); });
     }
 
-    fn puter_action(&mut self, action: &'static str) {
-        self.status = format!("Puter {action}…");
+    fn engine_action(&mut self, args: [&'static str; 2]) {
+        let name = args.join(" ");
+        self.status = format!("{name}…");
         let tx = self.tx.clone();
         std::thread::spawn(move || {
-            let notice = match Command::new(engine_path()).env("PYTHONIOENCODING", "utf-8").args(["puter", action]).output() {
-                Ok(output) if output.status.success() => format!("Puter {action}: OK"),
-                Ok(output) => String::from_utf8_lossy(&output.stderr).trim().to_owned(),
-                Err(error) => error.to_string(),
-            };
-            let _ = tx.send(Event::Notice(notice));
+            let result = (|| -> std::io::Result<String> {
+                let mut child = Command::new(engine_path()).env("PYTHONIOENCODING", "utf-8").args(args)
+                    .stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+                // Forward lines as they arrive: GitHub sign-in prints a code the user has to type.
+                let mut last = String::new();
+                for line in BufReader::new(child.stdout.take().unwrap()).lines().map_while(Result::ok) {
+                    last = line.clone();
+                    let _ = tx.send(Event::Notice(line));
+                }
+                let output = child.wait_with_output()?;
+                Ok(if output.status.success() { if last.is_empty() { format!("{name}: OK") } else { last } }
+                   else { String::from_utf8_lossy(&output.stderr).trim().to_owned() })
+            })();
+            let _ = tx.send(Event::Notice(result.unwrap_or_else(|error| error.to_string())));
         });
     }
 
@@ -458,8 +467,8 @@ impl HeliumApp {
                 for effort in EFFORTS { ui.selectable_value(&mut self.settings.effort, effort.into(), effort); }
             });
             ui.horizontal(|ui| {
-                if ui.button("1. Install Puter.js").clicked() { self.puter_action("install"); }
-                if ui.button("2. Sign in with Puter").clicked() { self.puter_action("login"); }
+                if ui.button("1. Install Puter.js").clicked() { self.engine_action(["puter", "install"]); }
+                if ui.button("2. Sign in with Puter").clicked() { self.engine_action(["puter", "login"]); }
             });
             ui.small("Node.js 20+ · 750 000 tokens / 5 h · usage is billed to your Puter account");
             ui.hyperlink_to("Powered by Puter", "https://developer.puter.com");
@@ -472,6 +481,7 @@ impl HeliumApp {
             });
         }
         ui.add_space(8.0);
+        if ui.button("Connect GitHub").clicked() { self.engine_action(["github", "connect"]); }
         ui.add_space(12.0);
         let key_label = if self.settings.provider == "defcode-free" { "Gateway invitation" } else { self.tr("key") };
         ui.label(if self.settings.api_key_env.is_empty() {key_label.into()} else {format!("{key_label} · {}", self.settings.api_key_env)});

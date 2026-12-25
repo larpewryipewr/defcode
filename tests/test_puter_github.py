@@ -100,6 +100,25 @@ class GitHubTests(unittest.TestCase):
         self.assertNotIn("Authorization", request.headers)
         self.assertEqual(request.unredirected_hdrs["Authorization"], "Bearer secret")
 
+    def test_device_flow_waits_then_stores_token(self):
+        replies = iter([
+            {"device_code": "d", "user_code": "AB-12", "verification_uri": "https://github.com/login/device", "interval": 1},
+            {"error": "authorization_pending"}, {"error": "slow_down"}, {"access_token": "tok"}])
+        shown = []
+        with mock.patch.object(github, "_oauth", side_effect=lambda *_: next(replies)), \
+                mock.patch.object(github.time, "sleep") as sleep, \
+                mock.patch.object(github.webbrowser, "open"), \
+                mock.patch.object(github, "store_key") as store:
+            github.connect(shown.append)
+        store.assert_called_once_with(github.ACCOUNT, "tok")
+        self.assertIn("AB-12", shown[0])
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [1, 1, 6])
+
+    def test_disabled_device_flow_is_explained(self):
+        with mock.patch.object(github, "_oauth", return_value={"error": "device_flow_disabled"}):
+            with self.assertRaisesRegex(github.GitHubError, "enable"):
+                github.connect(print)
+
     def test_writes_need_confirmation(self):
         with mock.patch.object(github, "api") as api:
             text, _ = github.run(["new-issue", "a/b", "Title"], Path("."), lambda _: False)

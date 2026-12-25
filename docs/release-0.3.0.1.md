@@ -22,8 +22,8 @@ Inside chat: `/model`, `/effort`, `/usage`. Puter uses the [User-Pays model](htt
 
 ## GitHub
 
-`/github help` lists the commands. Public repositories work without a token; `/github login` saves one in the OS keyring. Use a fine-grained token limited to the repositories you need.
+`/github help` lists the commands. Public repositories work without signing in. `/github connect` (or **Connect GitHub** in Desktop) signs in with a browser code and keeps the token in the OS keyring. It requests the `repo` scope, which includes private repositories. For narrower access, use `/github token` with a fine-grained token.
 
 ## Not included
 
-The Android app gets the version number only: Puter and GitHub are not available in it yet. GitHub commands have no Desktop GUI screen.
+The Android app gets the version number only: Puter and GitHub are not available in it yet. Desktop has the Connect GitHub button, but GitHub commands run in the terminal only.
