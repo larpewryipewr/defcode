@@ -1,0 +1,7 @@
+{
+  "name": "helium-puter-runtime",
+  "private": true,
+  "dependencies": {
+    "@heyputer/puter.js": "2.6.5"
+  }
+}

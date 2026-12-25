@@ -1,5 +1,7 @@
 <img src="assets/helium.png" alt="Helium Code" width="100">
 
+**Helium Code 0.3.0.1**: GPT-6 Luna, Claude Sonnet 5.6 and Haiku 5.5 through Puter.js, reasoning modes and GitHub commands. [Setup and notes](docs/release-0.3.0.1.md). [Powered by Puter](https://developer.puter.com).
+
 # Helium Code 0.3.0
 
 Обновление DefCode от Def Group. В терминале, приложении на Rust и Android-клиенте теперь одна графитовая тема со снежинкой, голубыми командами и янтарными акцентами. Для работы нужен локальный сервер модели или доступ к провайдеру.

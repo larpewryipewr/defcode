@@ -1,6 +1,8 @@
 name: Helium Code packages
 
 on:
+  push:
+    tags: ['v0.3.0.1']
   workflow_call:
   workflow_dispatch:
 
@@ -8,7 +10,7 @@ permissions:
   contents: read
 
 env:
-  VERSION: '0.3.0'
+  VERSION: '0.3.0.1'
 
 jobs:
   android:
@@ -45,7 +47,7 @@ jobs:
         run: |
           python -m pip install ".[mcp,pdf]" pyinstaller
           python -m unittest discover -s tests -v
-          pyinstaller --onefile --icon assets/helium.ico --name defcode scripts/defcode_entry.py
+          pyinstaller --onefile --icon assets/helium.ico --name defcode --add-data "src/defcode/puter:defcode/puter" scripts/defcode_entry.py
       - name: Build Rust clients
         run: |
           cargo test --manifest-path rust/Cargo.toml --locked
@@ -63,7 +65,7 @@ jobs:
           cp desktop/target/release/defcode-desktop.exe packages/DefCode-GUI-Windows.exe
           cp desktop/target/release/defcode-pet.exe packages/DefCode-Pet-Windows.exe
           cp dist/defcode.exe rust/target/release/defcode-rs.exe desktop/target/release/defcode-{desktop,pet}.exe LICENSE portable/
-          powershell -NoProfile -Command 'Compress-Archive -Path portable/* -DestinationPath packages/Helium-Code-0.3.0-Windows-X64.zip'
+          powershell -NoProfile -Command 'Compress-Archive -Path portable/* -DestinationPath packages/Helium-Code-0.3.0.1-Windows-X64.zip'
       - name: Linux DEB, RPM, AppImage and portable archive
         if: runner.os == 'Linux'
         shell: bash
@@ -97,3 +99,23 @@ jobs:
           name: distribution-${{ matrix.os }}-${{ matrix.arch }}
           path: packages/*
           if-no-files-found: error
+
+  draft:
+    needs: [android, desktop]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd release-assets && sha256sum * > SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" release-assets/* --draft --verify-tag \
+            --title "Helium Code $VERSION" --notes-file docs/release-0.3.0.1.md

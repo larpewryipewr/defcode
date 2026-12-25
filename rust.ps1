@@ -62,7 +62,7 @@ try {
         $env:DEFCODE_ENGINE = $Engine
     }
     $env:Path = "$BinDir;$env:Path"
-    Write-Host "[Helium Code] Rust terminal UI 0.3.0 installed." -ForegroundColor Green
+    Write-Host "[Helium Code] Rust terminal UI 0.3.0.1 installed." -ForegroundColor Green
     Write-Host "Run: defcode-rs"
     Write-Host "The Python Helium Code engine is required for AI requests."
 } finally {

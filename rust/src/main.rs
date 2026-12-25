@@ -4,7 +4,7 @@ use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
-const VERSION: &str = env!("CARGO_PKG_VERSION");
+const VERSION: &str = "0.3.0.1"; // Cargo cannot express four-part versions
 
 #[derive(Clone, Copy, PartialEq)]
 enum Lang { En, Ru, Nl, De, Es, Fr }
@@ -264,7 +264,7 @@ fn run_repl()->i32 {
             "agent"=>{let mut call=vec!["agent".into()];call.extend(args.iter().cloned());call_engine(&call);},
             "create"=>{let mut call=vec!["create".into()];call.extend(args.iter().cloned());call_engine(&call);},
             "update"=>{call_engine(&["update".into()]);},
-            "free"|"offline"|"usage"|"limits"|"models"|"memory"|"doctor"|"version"|"marketplace"|"diff"|"mcp"=>{
+            "free"|"offline"|"usage"|"limits"|"models"|"memory"|"doctor"|"version"|"marketplace"|"diff"|"mcp"|"github"|"puter"|"effort"=>{
                 let mut call=vec![name];call.extend(args.iter().cloned());call_engine(&call);
             },
             "ask"|"plan"|"review"|"fix" if !args.is_empty()=>{

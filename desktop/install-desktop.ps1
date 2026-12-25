@@ -57,4 +57,4 @@ if (Test-Path $PetExe) {
     $PetDesktop.Save()
 }
 
-Write-Host "Helium Code GUI 0.3.0 installed. Shortcuts created in Start Menu and Desktop. Helium Code Pet is included." -ForegroundColor Green
+Write-Host "Helium Code GUI 0.3.0.1 installed. Shortcuts created in Start Menu and Desktop. Helium Code Pet is included." -ForegroundColor Green

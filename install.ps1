@@ -6,7 +6,7 @@ $ErrorActionPreference = "Stop"
 $culture = if ($env:LC_ALL) { $env:LC_ALL } elseif ($env:LANG) { $env:LANG } else { (Get-Culture).Name }
 $lang = if ($culture -match "^ru") { "ru" } elseif ($culture -match "^nl") { "nl" } elseif ($culture -match "^de") { "de" } elseif ($culture -match "^es") { "es" } elseif ($culture -match "^fr") { "fr" } else { "en" }
 $nextLabel = @{en="Next steps:";ru="Следующие шаги:";nl="Volgende stappen:";de="Nächste Schritte:";es="Siguientes pasos:";fr="Étapes suivantes :"}[$lang]
-$doneLabel = @{en="Helium Code Lite 0.3.0 installed successfully.";ru="Helium Code Lite 0.3.0 успешно установлен.";nl="Helium Code Lite 0.3.0 is succesvol geïnstalleerd.";de="Helium Code Lite 0.3.0 wurde erfolgreich installiert.";es="Helium Code Lite 0.3.0 se instaló correctamente.";fr="Helium Code Lite 0.3.0 installé avec succès."}[$lang]
+$doneLabel = @{en="Helium Code Lite 0.3.0.1 installed successfully.";ru="Helium Code Lite 0.3.0.1 успешно установлен.";nl="Helium Code Lite 0.3.0.1 is succesvol geïnstalleerd.";de="Helium Code Lite 0.3.0.1 wurde erfolgreich installiert.";es="Helium Code Lite 0.3.0.1 se instaló correctamente.";fr="Helium Code Lite 0.3.0.1 installé avec succès."}[$lang]
 $RepoArchive = "https://github.com/larpewryipewr/defcode/archive/refs/heads/main.zip"
 $InstallDir = if ($env:DEFCODE_HOME) { $env:DEFCODE_HOME } else { Join-Path $env:LOCALAPPDATA "DefCode" }
 $VenvDir = Join-Path $InstallDir "venv"

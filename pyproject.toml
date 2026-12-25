@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "defcode-lite"
-version = "0.3.0"
+version = "0.3.0.1"
 description = "Helium Code Lite — Python AI assistant and project builder"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -24,6 +24,9 @@ defcode = "defcode.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+defcode = ["puter/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

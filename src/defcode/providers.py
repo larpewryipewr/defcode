@@ -5,12 +5,15 @@ from __future__ import annotations
 import base64
 import json
 import os
+import sqlite3
 import time
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from defcode import puter_ai
 from defcode.config import MODE_LIMITS
+from defcode.quota import QuotaError
 from defcode.free_ai import GatewayError, events, gateway_request, request
 from defcode.credentials import saved_key
 
@@ -135,6 +138,8 @@ def model_catalog(config):
     protocol = config["protocol"]
     base_url = config["base_url"].rstrip("/")
     try:
+        if protocol == "puter":
+            return {"data": [{"id": model} for model in puter_ai.MODELS]}
         if protocol == "free":
             with gateway_request(config, "/v1/models") as response:
                 return json.load(response)
@@ -205,6 +210,14 @@ def complete(config: dict[str, Any], messages: list[dict[str, str]], system_prom
 
     if protocol == "free":
         return _free_complete(config, messages, system_prompt, image_list, max_tokens, on_delta, on_model, return_metadata)
+
+    if protocol == "puter":
+        try:
+            answer, usage = puter_ai.complete(
+                config, [{"role": "system", "content": system_prompt}, *_openai_messages(messages, image_list)], on_delta)
+        except (puter_ai.PuterError, QuotaError, sqlite3.Error) as exc:
+            raise ProviderError(str(exc)) from exc
+        return (answer, usage) if return_metadata else answer
 
     if protocol == "ollama":
         key_env = str(config.get("api_key_env", "")).strip()

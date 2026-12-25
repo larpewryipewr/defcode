@@ -9,9 +9,12 @@ from pathlib import Path
 from typing import Any
 
 MODE_LIMITS = {"Mini": 512, "Small": 1024, "Medium": 2048, "Large": 4096, "Max": 8192, "Normal": 2048, "Pro": 4096}
+# Reasoning effort for Puter models -> output-token ceiling (reasoning counts toward it).
+EFFORTS = {"low": 4096, "medium": 8192, "high": 16000, "xhigh": 32000, "max": 64000}
 
 PROVIDER_PRESETS: dict[str, dict[str, str]] = {
     "defcode-free": {"label": "Helium Code Free AI", "protocol": "free", "base_url": "", "api_key_env": "DEFCODE_FREE_TOKEN"},
+    "puter": {"label": "Puter.js · GPT-6 Luna, Claude Sonnet 5.6 / Haiku 5.5", "protocol": "puter", "base_url": "https://api.puter.com", "api_key_env": "PUTER_AUTH_TOKEN"},
     "deepseek": {"label": "DeepSeek", "protocol": "openai", "base_url": "https://api.deepseek.com", "api_key_env": "DEEPSEEK_API_KEY"},
     "gemini": {"label": "Google Gemini", "protocol": "openai", "base_url": "https://generativelanguage.googleapis.com/v1beta/openai", "api_key_env": "GEMINI_API_KEY"},
     "qwen": {"label": "Qwen · DashScope International", "protocol": "openai", "base_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "api_key_env": "DASHSCOPE_API_KEY"},
@@ -42,7 +45,7 @@ PROVIDER_ALIASES = {
 }
 ALLOWED_SETTINGS = {
     "provider", "model", "base_url", "api_key_env", "protocol",
-    "custom_provider_name", "mode", "timeout", "workspace", "language", "theme", "permission", "favorites",
+    "custom_provider_name", "mode", "timeout", "workspace", "language", "theme", "permission", "favorites", "effort",
 }
 
 
@@ -97,6 +100,9 @@ def set_provider(data: dict[str, Any], provider: str) -> dict[str, Any]:
     data["custom_provider_name"] = ""
     if key == "defcode-free":
         data["model"] = "auto"
+    elif key == "puter":
+        data["model"] = "openai/gpt-6-luna"
+        data.setdefault("effort", "medium")
     return data
 
 
@@ -154,7 +160,13 @@ def set_setting(data: dict[str, Any], key: str, value: str) -> dict[str, Any]:
         return set_provider(data, value)
     if key not in ALLOWED_SETTINGS:
         raise ValueError(f"Unknown setting: {key}")
-    if key == "mode":
+    if key == "mode" and data.get("provider") == "puter" and value.lower() in EFFORTS:
+        key = "effort"  # with Puter, the mode is the reasoning effort
+    if key == "effort":
+        value = value.lower()
+        if value not in EFFORTS:
+            raise ValueError("effort: " + ", ".join(EFFORTS))
+    elif key == "mode":
         found = next((name for name in MODE_LIMITS if name.lower() == value.lower()), None)
         if found is None:
             raise ValueError("mode: " + ", ".join(MODE_LIMITS))
@@ -166,8 +178,8 @@ def set_setting(data: dict[str, Any], key: str, value: str) -> dict[str, Any]:
         data[key] = number
         return data
     elif key == "protocol":
-        if value not in {"openai", "anthropic", "ollama", "free"}:
-            raise ValueError("protocol: openai, anthropic, ollama or free")
+        if value not in {"openai", "anthropic", "ollama", "free", "puter"}:
+            raise ValueError("protocol: openai, anthropic, ollama, free or puter")
     elif key == "api_key_env":
         if value and not all(ch.isalnum() or ch == "_" for ch in value):
             raise ValueError("API key environment variable must contain only letters, numbers and underscores.")

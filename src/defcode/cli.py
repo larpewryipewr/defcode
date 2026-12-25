@@ -18,10 +18,10 @@ import time
 from pathlib import Path
 from typing import Any
 
-from defcode import __version__, terminal
+from defcode import __version__, github, puter_ai, quota, terminal
 from defcode.credentials import store_key, saved_key
 from defcode.attachments import AttachmentBundle, load_attachments
-from defcode.config import MODE_LIMITS, PROVIDER_PRESETS, config_dir, load_config, save_config, set_provider, set_setting
+from defcode.config import EFFORTS, MODE_LIMITS, PROVIDER_PRESETS, config_dir, load_config, save_config, set_provider, set_setting
 from defcode.free_ai import GatewayError, INVITATION_URL, gateway_request
 from defcode.memory import context as memory_context, memory, project_path
 from defcode.marketplace import SITE, catalog, install_def
@@ -47,8 +47,14 @@ def _banner(config: dict[str, Any]) -> None:
     print(terminal.fit("❄ helium — " + str(config.get("workspace") or Path.cwd()), w))
     for line in [*terminal.SNOW, "", "Helium Code", ""]:
         print(terminal.fit(line, w, True).rstrip())
-    print(terminal.fit(f"{_provider_label(config)}  ·  {config.get('model') or '[model]'}  ·  {config.get('mode')}", w).rstrip())
+    print(terminal.fit(f"{_provider_label(config)}  ·  {config.get('model') or '[model]'}  ·  {_mode_label(config)}", w).rstrip())
     print(terminal.fit("/init   /model   @file   /plan   /help   /quit", w).rstrip())
+
+
+def _mode_label(config: dict[str, Any]) -> str:
+    if config.get("provider") == "puter":
+        return str(config.get("effort") or "medium")
+    return str(config.get("mode", "Medium"))
 
 
 def _warn_bundle(bundle: AttachmentBundle) -> None:
@@ -82,7 +88,7 @@ def _request(config: dict[str, Any], messages: list[dict[str, str]], bundle: Att
     options = {"return_metadata": True}
     if config.get("protocol") == "free":
         options["on_model"] = lambda model: print(f"Model: {model}", file=sys.stderr)
-    if stream and config.get("protocol") == "free":
+    if stream and config.get("protocol") in STREAMING:
         options["on_delta"] = (lambda delta: print(json.dumps({"delta": delta}), flush=True)) if events else (lambda delta: print(delta, end="", flush=True))
     result = complete(config, messages, system, bundle.images, **options)
     elapsed = time.perf_counter() - started
@@ -97,8 +103,16 @@ def _request(config: dict[str, Any], messages: list[dict[str, str]], bundle: Att
     output_tokens = exact_output if exact_output is not None else max(1, len(answer) // 4)
     input_mark = "" if exact_input is not None else "~"
     output_mark = "" if exact_output is not None else "~"
+    if "on_delta" in options and not events:
+        print(file=sys.stderr)
     print(f"Request stats: {elapsed:.2f}s · input {input_mark}{input_tokens} tokens · output {output_mark}{output_tokens} tokens · total {input_tokens + output_tokens}", file=sys.stderr)
     return answer
+
+def _print_quota() -> None:
+    state = quota.status()
+    print(f"Puter limit: {state['used']:,} of {state['limit']:,} tokens used · {state['remaining']:,} left"
+          + (f" · resets in {quota.wait_text(state['reset_at'])}" if state["used"] else " · 5-hour window"))
+
 
 def _run_update() -> int:
     try:
@@ -125,7 +139,7 @@ def _show_settings(config: dict[str, Any]) -> None:
     print("\n\033[1mHelium Code settings\033[0m")
     print(f"  Provider : {_provider_label(config)}")
     print(f"  Model    : {config.get('model') or '(not selected)'}")
-    print(f"  Mode     : {config.get('mode', 'Medium')}")
+    print(f"  Mode     : {_mode_label(config)}")
     print(f"  API URL  : {config.get('base_url', '')}")
     print(f"  Key env  : {config.get('api_key_env') or '(not required)'}")
     print(f"  Timeout  : {config.get('timeout', 180)} sec")
@@ -167,7 +181,33 @@ def _set_model(config: dict[str, Any], value: str = "") -> None:
     print(f"Active model: {model}")
 
 
+def _set_effort(config: dict[str, Any], value: str = "") -> None:
+    names = list(EFFORTS)
+    if not value:
+        current = config.get("effort") or "medium"
+        if terminal.rich():
+            value = terminal.screen(config, {}, title="Режим · reasoning effort", inline=True, footer="↑↓   Enter   Esc", rows=[
+                (name, ("● " if name == current else "○ ") + f"{EFFORTS[name]:,} max output") for name in names]) or ""
+        else:
+            for index, name in enumerate(names, 1):
+                print(f"  {index}. {name}" + ("  < current" if name == current else ""))
+            value = input("Effort number or name (Enter to cancel): ").strip()
+        if not value:
+            return
+        if value.isdigit() and 1 <= int(value) <= len(names):
+            value = names[int(value) - 1]
+    try:
+        set_setting(config, "effort", value)
+        _save_and_report(config)
+        print(f"Reasoning effort: {config['effort']}")
+    except ValueError as exc:
+        print(f"\033[31m{exc}\033[0m")
+
+
 def _set_mode(config: dict[str, Any], value: str = "") -> None:
+    if config.get("provider") == "puter":
+        _set_effort(config, value)
+        return
     if not value:
         print("\nChoose mode:")
         for index, (name, tokens) in enumerate(MODE_LIMITS.items(), 1):
@@ -210,7 +250,7 @@ def _custom_provider_setup(config: dict[str, Any]) -> None:
 def _settings_menu(config: dict[str, Any]) -> None:
     while True:
         print("\n\033[1mHelium Code · Settings\033[0m")
-        print(f"  Active: {_provider_label(config)} · {config.get('model') or 'no model'} · {config.get('mode')}")
+        print(f"  Active: {_provider_label(config)} · {config.get('model') or 'no model'} · {_mode_label(config)}")
         print("  1. Change provider")
         print("  2. Change model")
         print("  3. Change mode")
@@ -450,6 +490,9 @@ Helium Code Lite commands (all command prefixes work: :, / and !):
   :provider [ID]                        Choose provider
   :model [MODEL_ID]                     Change active model
   :mode [Mini|Small|Medium|Large|Max]   Change response mode
+  :effort [low|medium|high|xhigh|max]   Puter reasoning mode
+  :puter [install|login|status]         Puter.js: GPT-6 Luna, Sonnet 5.6, Haiku 5.5
+  :github help                          Repositories, issues, pull requests, clone
   :pluginmenu, /pluginmenu, !pluginmenu Open plugin manager
   :plugins                              List installed plugins
   :attach [PATH ...]                    Queue files for the next prompt
@@ -477,7 +520,7 @@ Helium Code Lite commands (all command prefixes work: :, / and !):
 
 Providers: Ollama, OpenAI/ChatGPT API, Claude Platform, GLM/Z.ai, OpenRouter, Kimi/Moonshot,
 OpenAI-compatible local API and custom OpenAI-compatible API.
-GitHub repository support is provided by the GitHub plugin, not GitHub Models.
+Puter requests are limited to 750,000 tokens per 5 hours (:usage).
 
 Files: source/text, PDF (optional extra), DOCX, PPTX, XLSX, ODT, ODP, ODS and images.
 Video: FFmpeg extracts up to four frames for vision models.
@@ -560,8 +603,65 @@ def _attachment_paths(raw):
     return list(lexer)
 
 
+def _puter_command(config, args):
+    if not args:
+        set_provider(config, "puter")
+        save_config(config)
+        print("Provider: puter. First run: puter install, then puter login.")
+    elif args == ["install"]:
+        puter_ai.install()
+        print("Puter.js installed. Next: puter login")
+    elif args == ["login"]:
+        puter_ai.login()
+        print("Signed in to Puter.")
+    elif args == ["status"]:
+        print(f"Puter.js: {'installed' if puter_ai.installed() else 'not installed'} · "
+              f"token: {'set' if puter_ai.token() else 'missing'}")
+        _print_quota()
+    else:
+        raise ValueError("Use puter [install|login|status].")
+
+
+def _github_command(config, args):
+    """Run a GitHub command; returns (exit code, context for the next prompt)."""
+    def confirm(question):
+        print(question)
+        return input("Type YES: ").strip() == "YES"
+    try:
+        if args == ["login"]:
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", getpass.GetPassWarning)
+                secret = getpass.getpass("GitHub token (fine-grained, only the repositories you need): ")
+            store_key(github.ACCOUNT, secret)
+            print("GitHub token saved in the OS keyring.")
+            return 0, None
+        text, context = github.run(args, project_path(config), confirm)
+        print(text)
+        return 0, context
+    except (github.GitHubError, ValueError, OSError, EOFError, KeyboardInterrupt, getpass.GetPassWarning) as exc:
+        print(exc, file=sys.stderr)
+        return 1, None
+
+
 def _extension(config, command, args, *, machine=False):
     try:
+        if command == "github":
+            code, context = _github_command(config, args)
+            if context:
+                print("To send it to a model, run this command inside helium chat.", file=sys.stderr)
+            return code
+        if command == "puter":
+            _puter_command(config, args)
+            return 0
+        if command == "effort":
+            _set_effort(config, " ".join(args))
+            return 0
+        if command in {"usage", "limits"} and config.get("protocol") == "puter":
+            if machine:
+                print(json.dumps({"puter": quota.status()}))
+            else:
+                _print_quota()
+            return 0
         if command in {"limits", "usage", "models"}:
             if command != "models" and config.get("protocol") != "free":
                 raise ValueError("Select Helium Code Free AI first.")
@@ -638,10 +738,12 @@ def _extension(config, command, args, *, machine=False):
             if operation == "list":
                 print(json.dumps(result, indent=2, ensure_ascii=False))
         return 0
-    except (GatewayError, ProviderError, ValueError, OSError, EOFError, sqlite3.Error) as exc:
+    except (GatewayError, ProviderError, puter_ai.PuterError, ValueError, OSError, EOFError, sqlite3.Error) as exc:
         print(str(exc), file=sys.stderr)
         return 1
 
+
+STREAMING = {"free", "puter"}
 
 INTERACTION = {
     "ask": "Answer the question directly. Use only the context supplied.",
@@ -660,6 +762,7 @@ def _interactive(initial_attachments: list[str] | None = None) -> int:
     plugin_context = manager.load_enabled()
     history: list[dict[str, str]] = []
     pending_paths = list(initial_attachments or [])
+    pending_github: list[str] = []
     rich = terminal.rich()
     state = {"plan": config.get("permission") == "plan", "count": 0}
     sessions = [history]
@@ -691,9 +794,10 @@ def _interactive(initial_attachments: list[str] | None = None) -> int:
         if not prefix:
             bundle = load_attachments(pending_paths)
             pending_paths.clear()
-            message = _prepare_user_text(line, bundle)
+            message = "\n\n".join([_prepare_user_text(line, bundle), *pending_github])
+            pending_github.clear()
             try:
-                streaming = config.get("protocol") == "free"
+                streaming = config.get("protocol") in STREAMING
                 answer = _request(config, history + [{"role": "user", "content": message}], bundle, _system_prompt(plugin_context, INTERACTION["plan"] if state["plan"] else ""), stream=streaming)
                 print("" if streaming else answer + "\n")
                 history.extend([{"role": "user", "content": message}, {"role": "assistant", "content": answer}])
@@ -780,6 +884,7 @@ def _interactive(initial_attachments: list[str] | None = None) -> int:
                 current = int(value) - 1
             history = sessions[current]
             pending_paths.clear()
+            pending_github.clear()
             for item in history:
                 print("❯" if item["role"] == "user" else "●", item["content"])
             home = not history
@@ -816,6 +921,13 @@ def _interactive(initial_attachments: list[str] | None = None) -> int:
             _set_model(config, " ".join(args))
         elif command == "mode":
             _set_mode(config, " ".join(args))
+        elif command == "github":
+            if state["plan"] and args[:1] and args[0] in {"clone", "new-issue", "new-pr"}:
+                print("◇ План · /build для записи")
+                continue
+            _, context = _github_command(config, args)
+            if context:
+                pending_github.append(context)
         elif command in {"pluginmenu", "plugins-menu"}:
             _plugins_menu(manager)
             plugin_context = manager.load_enabled()
@@ -830,7 +942,7 @@ def _interactive(initial_attachments: list[str] | None = None) -> int:
                 print(_request(config, [{"role": "user", "content": _prepare_user_text(" ".join(args), bundle)}], bundle, system))
             except ProviderError as exc:
                 print(f"API error: {exc}", file=sys.stderr)
-        elif command in {"free", "offline", "memory", "usage", "limits", "models", "marketplace", "diff", "mcp"}:
+        elif command in {"free", "offline", "memory", "usage", "limits", "models", "marketplace", "diff", "mcp", "puter", "effort"}:
             _extension(config, command, args)
         elif command == "doctor":
             _doctor()
@@ -855,6 +967,7 @@ def _interactive(initial_attachments: list[str] | None = None) -> int:
                 print(f"Attachment queued. Paths waiting: {len(pending_paths)}")
         elif command == "clear":
             history.clear()
+            pending_github.clear()
             print("Chat history cleared.")
         elif command == "theme" and args and args[0] in {"light","terminal","graphite","dark"}:
             config["theme"] = args[0]
@@ -906,7 +1019,10 @@ def _doctor() -> int:
     print(f"Config: {config_dir()}")
     print(f"Provider: {_provider_label(config)}")
     print(f"Model: {config.get('model') or 'not set'}")
-    print(f"Mode: {config.get('mode')}")
+    print(f"Mode: {_mode_label(config)}")
+    if config.get("provider") == "puter":
+        print(f"Puter.js: {'installed' if puter_ai.installed() else 'run helium puter install'}")
+    print(f"Git: {shutil.which('git') or 'not found'} · GitHub token: {'set' if github.token() else 'not set'}")
     print(f"API key env: {config.get('api_key_env') or 'not required'}")
     key_env = str(config.get("api_key_env", ""))
     print(f"API key set: {'yes' if key_env and (os.environ.get(key_env) or saved_key(config)) else 'no / not required'}")
@@ -928,15 +1044,17 @@ def build_parser() -> argparse.ArgumentParser:
         sub.add_parser(command).add_argument("--json", action="store_true")
     sub.add_parser("free").add_argument("options", nargs="*")
     sub.add_parser("offline").add_argument("options", nargs="*")
-    for command in ("memory", "marketplace", "diff", "mcp"):
+    for command in ("memory", "marketplace", "diff", "mcp", "github", "puter", "effort"):
         sub.add_parser(command).add_argument("options", nargs="*")
     ask.add_argument("--attach", action="append", default=[])
     ask.add_argument("--mode", choices=list(MODE_LIMITS))
+    ask.add_argument("--effort", choices=list(EFFORTS))
     create = sub.add_parser("create", help="generate a program or project")
     create.add_argument("kind", choices=["ready", "project"])
     create.add_argument("prompt")
     create.add_argument("--attach", action="append", default=[])
     create.add_argument("--mode", choices=list(MODE_LIMITS))
+    create.add_argument("--effort", choices=list(EFFORTS))
     create.add_argument("--output", default="defcode-output")
     config_parser = sub.add_parser("config", help="view or change settings")
     config_parser.add_argument("operation", choices=["show", "set"], nargs="?", default="show")
@@ -966,7 +1084,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.action in {None, "chat"}:
         return _interactive(getattr(args, "attach", []))
-    if args.action in {"usage", "limits", "models", "free", "offline", "memory", "marketplace", "diff", "mcp"}:
+    if args.action in {"usage", "limits", "models", "free", "offline", "memory", "marketplace", "diff", "mcp", "github", "puter", "effort"}:
         return _extension(load_config(), args.action, getattr(args, "options", []), machine=getattr(args, "json", False))
     if args.action == "key":
         return _save_key(load_config(), args.stdin)
@@ -1022,11 +1140,13 @@ def main(argv: list[str] | None = None) -> int:
         config = load_config()
         if args.mode:
             config["mode"] = args.mode
+        if args.effort:
+            config["effort"] = args.effort
         bundle = load_attachments(args.attach)
         user = _prepare_user_text(args.prompt, bundle)
         if args.action == "ask":
             try:
-                streaming = (args.stream or args.events) and config.get("protocol") == "free"
+                streaming = (args.stream or args.events) and config.get("protocol") in STREAMING
                 system = SYSTEM_PROMPT + "\n" + INTERACTION.get(args.interaction, "")
                 answer = _request(config, [{"role": "user", "content": user}], bundle, system, stream=streaming, events=args.events)
                 if args.events:

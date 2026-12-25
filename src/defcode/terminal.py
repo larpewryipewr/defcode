@@ -36,6 +36,8 @@ COMMANDS = [
     ("plugins", "Управление плагинами", "Manage plugins"),
     ("diff", "Изменения Git", "Git changes"),
     ("help", "Все команды", "All commands"),
+    ("effort", "Режим: от low до max (Puter)", "Reasoning effort (Puter)"),
+    ("github", "Репозитории, issues, PR, clone", "Repositories, issues, PRs"),
     ("quit", "Выход", "Exit"),
 ]
 
@@ -211,6 +213,8 @@ def screen(c, state, *, home=False, title="", rows=None, footer="", initial="", 
             return fit(" " + footer, width)
         label = ("◇ План" if russian else "◇ Plan") if state["plan"] else ("● Сборка" if russian else "● Build")
         model = c.get("model") or ("модель" if russian else "model")
+        if c.get("provider") == "puter":
+            model += " · " + str(c.get("effort") or "medium")
         right = f"[{model}]  ·  {state['count']}  / " + ("команды" if russian else "commands")
         left = " " + label + (" (Tab — сменить режим)" if russian else " (Tab — switch mode)")
         if len(left + right) + 3 > width:
@@ -286,10 +290,15 @@ def setup(config, first=1):
             if answer != draft["provider"]:
                 set_provider(draft, answer)
                 draft["favorites"] = []
-                if draft["protocol"] != "free":
+                if draft["protocol"] not in {"free", "puter"}:
                     draft["model"] = ""
             notice = ""
         elif step == 3:
+            if draft["protocol"] == "puter":
+                models = [row["id"] for row in model_catalog(draft)["data"]]
+                notice = tr("Puter · после настройки: helium puter install и login", "Puter · then run: helium puter install and login")
+                step += 1
+                continue
             try:
                 if draft["provider"].startswith("custom-"):
                     name = ask(tr("Название","Name"), initial=draft.get("custom_provider_name",""))
@@ -332,12 +341,14 @@ def setup(config, first=1):
         elif step == 4:
             models = list(dict.fromkeys(models))
             favorites = list(dict.fromkeys([x for x in [draft["model"], *draft.get("favorites",[])] if x in models]))
+            if draft["protocol"] == "puter":
+                models = list(dict.fromkeys(models + [row["id"] for row in model_catalog(draft)["data"]]))
             answer = ask(notice or tr("Модели · ","Models · ") + draft["provider"],
                          [(m, "") for m in models] + [("+", tr("+ Добавить по ID","+ Add model by ID"))],
                          footer=tr("Пробел — отметить   d — основная   a — добавить   Enter — готово", "Space select   d default   a add   Enter finish"),
                          multiple=True, initial=favorites)
             if answer is None:
-                step -= 1
+                step -= 2 if draft["protocol"] == "puter" else 1
                 continue
             key, selected = answer
             if key == "+":

@@ -8,7 +8,9 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 
-const VERSION: &str = env!("CARGO_PKG_VERSION");
+const VERSION: &str = "0.3.0.1"; // Cargo cannot express four-part versions
+const EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
+const PUTER_MODELS: [(&str, &str); 3] = [("openai/gpt-6-luna", "GPT-6 Luna"), ("claude-sonnet-5-6", "Claude Sonnet 5.6"), ("claude-haiku-5-5", "Claude Haiku 5.5")];
 const PRIMARY: egui::Color32 = egui::Color32::from_rgb(255, 202, 79);
 const AMBER: egui::Color32 = egui::Color32::from_rgb(255, 202, 79);
 const ICE: egui::Color32 = egui::Color32::from_rgb(135, 205, 255);
@@ -18,6 +20,7 @@ enum Event {
     Done(String),
     Usage(Result<serde_json::Value, String>),
     Models(Result<serde_json::Value, String>),
+    Notice(String),
 }
 
 fn engine_json(args: &[&str]) -> Result<serde_json::Value, String> {
@@ -51,6 +54,7 @@ struct Settings {
     protocol: String,
     api_key_env: String,
     mode: String,
+    effort: String,
     workspace: String,
     timeout: u64,
 }
@@ -64,6 +68,7 @@ impl Default for Settings {
             protocol: "ollama".into(),
             api_key_env: String::new(),
             mode: "Medium".into(),
+            effort: "medium".into(),
             workspace: env::current_dir().unwrap_or_default().display().to_string(),
             timeout: 180,
         }
@@ -75,6 +80,7 @@ impl Settings {
         self.provider = name.to_owned();
         let (url, protocol, key) = match name {
             "defcode-free" => ("", "free", "DEFCODE_FREE_TOKEN"),
+            "puter" => ("https://api.puter.com", "puter", "PUTER_AUTH_TOKEN"),
             "deepseek" => ("https://api.deepseek.com", "openai", "DEEPSEEK_API_KEY"),
             "gemini" => ("https://generativelanguage.googleapis.com/v1beta/openai", "openai", "GEMINI_API_KEY"),
             "qwen" => ("https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "openai", "DASHSCOPE_API_KEY"),
@@ -92,6 +98,7 @@ impl Settings {
         };
         self.base_url = url.into();
         if name == "defcode-free" { self.model = "auto".into(); }
+        if name == "puter" { self.model = PUTER_MODELS[0].0.into(); }
         self.protocol = protocol.into();
         self.api_key_env = key.into();
     }
@@ -292,6 +299,19 @@ impl HeliumApp {
         std::thread::spawn(move || { let _ = tx.send(Event::Usage(engine_json(&["usage", "--json"]))); });
     }
 
+    fn puter_action(&mut self, action: &'static str) {
+        self.status = format!("Puter {action}…");
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            let notice = match Command::new(engine_path()).env("PYTHONIOENCODING", "utf-8").args(["puter", action]).output() {
+                Ok(output) if output.status.success() => format!("Puter {action}: OK"),
+                Ok(output) => String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+                Err(error) => error.to_string(),
+            };
+            let _ = tx.send(Event::Notice(notice));
+        });
+    }
+
     fn refresh_models(&self) {
         let tx = self.tx.clone();
         std::thread::spawn(move || { let _ = tx.send(Event::Models(engine_json(&["models", "--json"]))); });
@@ -376,6 +396,7 @@ impl HeliumApp {
             "protocol": self.settings.protocol.clone(),
             "api_key_env": self.settings.api_key_env.clone(),
             "mode": self.settings.mode.clone(),
+            "effort": self.settings.effort.clone(),
             "workspace": self.settings.workspace.clone(),
             "timeout": self.settings.timeout,
         });
@@ -406,14 +427,14 @@ impl HeliumApp {
             .selected_text(&selected)
             .show_ui(ui, |ui| {
                 for (id, label) in [
-                    ("defcode-free","Helium Code Free AI"),("deepseek","DeepSeek"),("gemini","Gemini"),("qwen","Qwen"),("lm-studio","LM Studio"),
+                    ("puter","Puter.js (GPT-6 Luna, Sonnet 5.6, Haiku 5.5)"),("defcode-free","Helium Code Free AI"),("deepseek","DeepSeek"),("gemini","Gemini"),("qwen","Qwen"),("lm-studio","LM Studio"),
                     ("ollama","Ollama"),("openai","OpenAI"),("anthropic","Claude Platform"),
                     ("glm","GLM / Z.ai"),("openrouter","OpenRouter"),("kimi","Kimi / Moonshot"),
                     ("openai-compatible","Local OpenAI-compatible"),("custom-openai","Custom OpenAI-compatible"),("custom-anthropic","Other Anthropic API"),("opencode-zen","OpenCode Zen"),
                 ] {
                     if ui.selectable_value(&mut self.settings.provider, id.into(), label).changed() {
                         self.settings.set_provider(id);
-                        if id != "defcode-free" {self.settings.model.clear();}
+                        if id != "defcode-free" && id != "puter" {self.settings.model.clear();}
                         self.key_input.clear();
                     }
                 }
@@ -429,12 +450,27 @@ impl HeliumApp {
         ui.label(if self.lang=="ru" {"Адрес API"} else {"API endpoint"});
         ui.add(egui::TextEdit::singleline(&mut self.settings.base_url).desired_width(520.0));
         ui.add_space(8.0);
-        ui.label(if self.lang=="ru" {"Режим"} else {"Mode"});
-        egui::ComboBox::from_id_salt("mode_select").selected_text(&self.settings.mode).show_ui(ui, |ui| {
-            for mode in ["Mini","Normal","Pro","Max","Small","Medium","Large"] {
-                ui.selectable_value(&mut self.settings.mode, mode.into(), mode);
-            }
-        });
+        if self.settings.provider == "puter" {
+            ui.label(if self.lang=="ru" {"Модель Puter"} else {"Puter model"});
+            for (id, label) in PUTER_MODELS { ui.radio_value(&mut self.settings.model, id.into(), label); }
+            ui.label(if self.lang=="ru" {"Режим (от низкого до максимума)"} else {"Reasoning effort"});
+            ui.horizontal_wrapped(|ui| {
+                for effort in EFFORTS { ui.selectable_value(&mut self.settings.effort, effort.into(), effort); }
+            });
+            ui.horizontal(|ui| {
+                if ui.button("1. Install Puter.js").clicked() { self.puter_action("install"); }
+                if ui.button("2. Sign in with Puter").clicked() { self.puter_action("login"); }
+            });
+            ui.small("Node.js 20+ · 750 000 tokens / 5 h · usage is billed to your Puter account");
+            ui.hyperlink_to("Powered by Puter", "https://developer.puter.com");
+        } else {
+            ui.label(if self.lang=="ru" {"Режим"} else {"Mode"});
+            egui::ComboBox::from_id_salt("mode_select").selected_text(&self.settings.mode).show_ui(ui, |ui| {
+                for mode in ["Mini","Normal","Pro","Max","Small","Medium","Large"] {
+                    ui.selectable_value(&mut self.settings.mode, mode.into(), mode);
+                }
+            });
+        }
         ui.add_space(8.0);
         ui.add_space(12.0);
         let key_label = if self.settings.provider == "defcode-free" { "Gateway invitation" } else { self.tr("key") };
@@ -780,11 +816,21 @@ impl HeliumApp {
                         if selected != self.settings.model {self.settings.model=selected; self.save_settings();}
                         if ui.button("↻ Models").clicked(){self.refresh_models();}
                     });
+                } else if self.settings.provider=="puter" {
+                    let before = (self.settings.model.clone(), self.settings.effort.clone());
+                    egui::ComboBox::from_id_salt("puter_effort").selected_text(&self.settings.effort).show_ui(ui, |ui| {
+                        for effort in EFFORTS { ui.selectable_value(&mut self.settings.effort, effort.into(), effort); }
+                    });
+                    let label = PUTER_MODELS.iter().find(|m| m.0 == self.settings.model).map(|m| m.1).unwrap_or(&self.settings.model).to_owned();
+                    egui::ComboBox::from_id_salt("puter_model").selected_text(label).show_ui(ui, |ui| {
+                        for (id, name) in PUTER_MODELS { ui.selectable_value(&mut self.settings.model, id.into(), name); }
+                    });
+                    if before != (self.settings.model.clone(), self.settings.effort.clone()) { self.save_settings(); }
                 } else {
                     let name = if self.settings.model.is_empty() { self.tr("model") } else { &self.settings.model };
                     if ui.small_button(format!("[{}]",name.chars().take(24).collect::<String>())).clicked() {self.page=Page::Settings;}
                 }
-                ui.weak(&self.settings.mode);
+                if self.settings.provider!="puter" { ui.weak(&self.settings.mode); }
             });
         });
     }
@@ -798,6 +844,7 @@ impl eframe::App for HeliumApp {
                 Event::Delta(text) => {
                     if let Some(message) = self.messages.last_mut() { message.text.push_str(&text); }
                 }
+                Event::Notice(text) => self.status = text,
                 Event::Done(details) => {
                     if details.contains("Insufficient quota in five_hours") {
                         self.quota_dialog = Some("five_hours".into());
@@ -1025,6 +1072,7 @@ fn load_settings() -> Settings {
     settings.protocol=get("protocol").unwrap_or(settings.protocol);
     settings.api_key_env=get("api_key_env").unwrap_or_default();
     settings.mode=get("mode").unwrap_or(settings.mode);
+    settings.effort=get("effort").unwrap_or(settings.effort);
     settings.workspace=get("workspace").unwrap_or(settings.workspace);
     settings.timeout=value.get("timeout").and_then(|v|v.as_u64()).unwrap_or(settings.timeout);
     settings
