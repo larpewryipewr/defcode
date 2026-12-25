@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "plan-code-review",
+  "steps": [
+    { "id": "plan", "role": "planner", "adapter": "helium", "access": "read", "systemPrompt": "Write a short implementation plan." },
+    { "id": "code", "role": "coder", "adapter": "claude", "systemPrompt": "Implement the plan with minimal changes." },
+    { "id": "review", "role": "reviewer", "adapter": "codex", "access": "read", "systemPrompt": "Find bugs and missing tests." },
+    { "id": "fix", "role": "fixer", "adapter": "opencode", "systemPrompt": "Fix the confirmed findings." },
+    { "id": "verify", "role": "verifier", "adapter": "helium", "access": "read", "systemPrompt": "Check the result against the task." }
+  ]
+}

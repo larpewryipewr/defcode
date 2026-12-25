@@ -1,0 +1,70 @@
+#!/usr/bin/env bun
+import { spawn } from "cross-spawn";
+import { z } from "zod";
+import { engineBinary, scopedEnv } from "./adapters.ts";
+import { engineEnv, loadConfig, readJson, saveKey } from "./config.ts";
+import * as duet from "./duet.ts";
+import { migrate } from "./migrate.ts";
+import { Pipeline, type Step } from "./schema.ts";
+
+const USAGE = `helium                                   chat (OpenCode engine, GPT 6 Luna by default)
+helium auth set <provider>               read a key from stdin
+helium migrate [--dry-run] [--force]     import 0.3.x settings
+helium duet run <pipeline.json> <task> [--json]
+helium duet resume <run> <from-step> [--json]
+helium duet rollback <run> <step>        0 = before the pipeline
+helium duet apply <run> [step]           copy the result into your repository
+helium duet list | schema`;
+
+async function main(argv: string[]): Promise<number> {
+  const flags = new Set(argv.filter((a) => a.startsWith("--")));
+  const [command, sub, ...rest] = argv.filter((a) => !a.startsWith("--"));
+  if (flags.has("--help")) return console.log(USAGE), 0;
+
+  if (!command) {
+    const env = scopedEnv({ adapter: "helium", passEnv: [] } as unknown as Step, engineEnv(loadConfig()));
+    if (!env.HELIUM_API_KEY && loadConfig().model.startsWith("helium/")) throw new Error("No Helium key. Run: helium auth set helium");
+    const child = spawn(engineBinary(), ["--standalone"], { stdio: "inherit", env });
+    return new Promise((done, fail) => child.on("error", fail).on("exit", (code) => done(code ?? 1)));
+  }
+  if (command === "auth" && sub === "set" && rest[0]) {
+    if (process.stdin.isTTY) console.error("Paste the key, then press Enter and Ctrl-D:");
+    saveKey(rest[0], await Bun.stdin.text());
+    return console.log("Saved."), 0;
+  }
+  if (command === "migrate") {
+    console.log(JSON.stringify(migrate({ dryRun: flags.has("--dry-run"), force: flags.has("--force") }), null, 2));
+    return 0;
+  }
+  if (command !== "duet") return console.error(USAGE), 2;
+  if (sub === "list") return console.log(duet.list().join("\n")), 0;
+  if (sub === "schema") return console.log(JSON.stringify(z.toJSONSchema(Pipeline, { io: "input" }), null, 2)), 0;
+  if (sub === "rollback" && rest.length === 2) return duet.rollback(rest[0]!, Number(rest[1])), 0;
+  if (sub === "apply" && rest[0]) {
+    console.log(duet.applyRun(rest[0], rest[1] ? Number(rest[1]) : undefined) ? "Applied." : "Nothing to apply.");
+    return 0;
+  }
+
+  const controller = new AbortController();
+  for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => controller.abort());
+  const options: duet.Options = {
+    signal: controller.signal,
+    onEvent: (e) => {
+      if (flags.has("--json")) return console.log(JSON.stringify(e));
+      if (e.type === "run") console.log(`Run ${e.runId}`);
+      if (e.type === "step-start") console.log(`\n[${e.index + 1}] ${e.step} (${e.adapter})`);
+      if (e.type === "log") console.log(`  ${e.text.replaceAll("\n", "\n  ")}`);
+      if (e.type === "step-end") console.log(`[${e.index + 1}] ${e.ok ? "ok" : "FAILED: " + e.error} · ${(e.ms / 1000).toFixed(1)}s`);
+    },
+  };
+  let run: duet.Run;
+  if (sub === "run" && rest.length >= 2) run = await duet.start(process.cwd(), readJson(rest[0]!), rest.slice(1).join(" "), options);
+  else if (sub === "resume" && rest.length === 2) run = await duet.resume(rest[0]!, Number(rest[1]), options);
+  else return console.error(USAGE), 2;
+  return run.steps.length === run.pipeline.steps.length && run.steps.every((s) => s.ok) ? 0 : 1;
+}
+
+main(process.argv.slice(2)).then(
+  (code) => process.exit(code),
+  (error) => { console.error(error instanceof z.ZodError ? z.prettifyError(error) : error.message); process.exit(1); },
+);
