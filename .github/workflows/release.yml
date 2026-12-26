@@ -1,0 +1,117 @@
+name: Helium 1.0 release
+
+on:
+  push:
+    tags: ['v1.0*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, target: linux-x64, engine: linux-x64 }
+          - { os: windows-latest, target: windows-x64, engine: windows-x64 }
+          - { os: macos-15-intel, target: darwin-x64, engine: darwin-x64 }
+          # Apple Silicon is cross-built on the Intel Mac: arm64 runners stayed queued.
+          - { os: macos-15-intel, target: darwin-arm64, engine: darwin-arm64 }
+    name: desktop ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Build the engine from OpenCode v2.6.7 with helium branding
+        shell: bash
+        env:
+          OPENCODE_VERSION: 2.6.7
+          OPENCODE_CHANNEL: latest
+          OPENCODE_TARGET: ${{ matrix.engine }}
+        run: |
+          git clone --depth 1 --branch v2.6.7 https://github.com/anomalyco/opencode "$RUNNER_TEMP/engine"
+          bun scripts/brand-engine.ts "$RUNNER_TEMP/engine"
+          cd "$RUNNER_TEMP/engine"
+          bun install
+          cd packages/cli
+          bun run script/build.ts --skip-web-ui
+          find dist -type f \( -name opencode -o -name opencode.exe \) | head
+      - name: Test and compile helium
+        shell: bash
+        env:
+          HELIUM_BUILD_KEY: ${{ secrets.HELIUM_BUILD_KEY }}
+        run: |
+          bun install
+          if [ "$RUNNER_OS" != "Windows" ]; then bun test; fi
+          engine=$(find "$RUNNER_TEMP/engine/packages/cli/dist" -type f \( -name opencode -o -name opencode.exe \) | head -1)
+          HELIUM_ENGINE="$engine" HELIUM_TARGET=${{ matrix.target }} bun run build
+          if [ "$RUNNER_OS" = "macOS" ]; then codesign --force --sign - dist/helium dist/helium-engine; fi
+          if [ "${{ matrix.target }}" != "darwin-arm64" ]; then
+            ./dist/helium --version
+            ./dist/helium-engine --version
+          fi
+      - name: Package
+        shell: bash
+        run: |
+          cp "$RUNNER_TEMP/engine/LICENSE" dist/LICENSE.opencode
+          name="helium-1.0-${{ matrix.target }}"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            printf '@echo off\r\n"%%~dp0helium.exe" gui %%*\r\n' > dist/helium-gui.cmd
+            (cd dist && 7z a "../$name.zip" . >/dev/null)
+          else
+            printf '#!/bin/sh\nexec "$(dirname "$0")/helium" gui "$@"\n' > dist/helium-gui
+            chmod +x dist/helium-gui
+            tar -czf "$name.tar.gz" -C dist .
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.target }}
+          path: helium-1.0-*
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Build APK
+        working-directory: android
+        run: |
+          gradle --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../helium-1.0-android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-android
+          path: helium-1.0-android.apk
+          if-no-files-found: error
+
+  draft:
+    needs: [desktop, android]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          pattern: dist-*
+          merge-multiple: true
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd assets && sha256sum * > SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" assets/* --draft --verify-tag \
+            --title "helium 1.0 (Based on OpenCode 2.6.7 / на основе OpenCode 2.6.7)" --notes-file docs/release-1.0.md

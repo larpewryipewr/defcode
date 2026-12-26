@@ -22,7 +22,8 @@ export function convert(legacy: Record<string, unknown>): { config: HeliumConfig
     draft.model = HELIUM_MODEL;
     notes.push(`Provider "${provider || "none"}" was not carried over; using ${HELIUM_MODEL}.`);
   }
-  for (const key of ["language", "theme"]) if (text(key)) draft[key] = text(key);
+  const language = text("language").slice(0, 2).toLowerCase();
+  if (["ru", "en"].includes(language)) draft.language = language;
   const parsed = HeliumConfig.safeParse(draft);
   if (parsed.success) return { config: parsed.data, notes };
   return { config: HeliumConfig.parse({}), notes: [...notes, "Old values were invalid; defaults written."] };

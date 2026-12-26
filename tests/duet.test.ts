@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { scopedEnv } from "../src/adapters.ts";
 import { engineEnv, loadConfig } from "../src/config.ts";
 import * as duet from "../src/duet.ts";
+import { startProxy } from "../src/proxy.ts";
 import { convert } from "../src/migrate.ts";
 import { exec } from "../src/process.ts";
 import { Pipeline, Step } from "../src/schema.ts";
@@ -80,4 +81,16 @@ test("migration and the single built-in model", () => {
   expect(convert({ provider: "defcode-free", model: "auto" }).config.model).toBe("helium/gpt-6-luna");
   expect(convert({ provider: "ollama", model: "qwen3", base_url: "http://127.0.0.1:11434" }).config.local?.baseURL).toBe("http://127.0.0.1:11434/v1");
   expect(() => engineEnv({ ...loadConfig(), model: "helium/other" })).toThrow();
+});
+
+test("the proxy removes stream_options and streams the full reply back", async () => {
+  let seen: any;
+  const backend = Bun.serve({ port: 0, async fetch(r) { seen = await r.json(); return Response.json({ choices: [{ message: { content: "hi" }, finish_reason: "stop" }] }); } });
+  const proxy = startProxy(`http://127.0.0.1:${backend.port}`);
+  const reply = await fetch(`${proxy.url}/chat/completions`, { method: "POST", body: JSON.stringify({ model: "gpt-6-luna", stream: true, stream_options: { include_usage: true } }) });
+  const text = await reply.text();
+  proxy.stop(); backend.stop(true);
+  expect(seen).toEqual({ model: "gpt-6-luna" });
+  expect(text).toContain('"content":"hi"');
+  expect(text.trim().endsWith("[DONE]")).toBe(true);
 });

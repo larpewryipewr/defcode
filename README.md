@@ -1,4 +1,7 @@
-# Helium Code 1.0 (alpha)
+# helium 1.0 (Based on OpenCode 2.6.7)
+
+Desktop GUI: `helium gui [project]`. Android: `android/`. Both use `ui/index.html`. [Release notes](docs/release-1.0.md). Release builds compile the engine from OpenCode v2.6.7 with `scripts/brand-engine.ts` (MIT); `bun run` from source uses the unbranded npm engine.
+
 
 ```
 helium CLI / UI ──► Duet orchestrator ──► adapters ──► helium (bundled OpenCode 2.6.7) | opencode | claude | codex | custom
@@ -17,6 +20,9 @@ helium CLI / UI ──► Duet orchestrator ──► adapters ──► helium 
 | `src/adapters.ts` | Headless invocation, output parsing, per-CLI environment |
 | `src/process.ts` | Streaming, hard and idle timeouts, process-tree kill |
 | `src/config.ts`, `src/paths.ts`, `src/migrate.ts` | 1.0 settings, isolation from 0.3.x, migration |
+| `src/proxy.ts` | Removes `stream` / `stream_options` for the Helium backend and re-streams the answer |
+| `src/gui/server.ts`, `ui/`, `android/` | Desktop and Android GUI |
+| `src/themes.ts` | Terminal themes |
 | `legacy-gateway/` | "DefCode закрыт" stub for old clients |
 
 ## Quick start

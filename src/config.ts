@@ -1,8 +1,10 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { writeEngineFiles } from "./themes.ts";
 import { z } from "zod";
 import { configDir, stateDir } from "./paths.ts";
 
+export const VERSION = "1.0 (Based on OpenCode 2.6.7)";
 export const HELIUM_MODEL = "helium/gpt-6-luna";
 export const HELIUM_BASE_URL = "https://def-code-join.base44.app/api/v1";
 /** Set only by scripts/build.ts. Anything embedded in a binary can be extracted from it. */
@@ -17,8 +19,14 @@ export const HeliumConfig = z.strictObject({
   version: z.literal(1).default(1),
   model: z.string().regex(/^[\w.-]+\/[\w./:@-]+$/).default(HELIUM_MODEL),
   local: z.strictObject({ baseURL: z.url(), models: z.array(z.string()).min(1) }).optional(),
-  language: z.string().optional(),
-  theme: z.string().optional(),
+  small: z.string().optional(),
+  language: z.enum(["ru", "en", "de", "es", "fr", "zh"]).default("ru"),
+  theme: z.enum(["dark", "light", "system"]).default("dark"),
+  accent: z.enum(["teal", "blue", "violet"]).default("teal"),
+  askEdit: z.boolean().default(true),
+  askShell: z.boolean().default(true),
+  hideIgnored: z.boolean().default(true),
+  external: z.boolean().default(false),
 });
 export type HeliumConfig = z.infer<typeof HeliumConfig>;
 
@@ -71,7 +79,7 @@ export function engineEnv(config: HeliumConfig): Record<string, string> {
   const providers: Record<string, unknown> = {
     helium: {
       name: "Helium", package: compatible, env: [KEY_ENV.helium],
-      settings: { baseURL: process.env.HELIUM_BASE_URL ?? HELIUM_BASE_URL },
+      settings: { baseURL: process.env.HELIUM_PROXY_URL ?? HELIUM_BASE_URL },
       models: { "gpt-6-luna": { name: "GPT 6 Luna" } },
     },
   };
@@ -79,9 +87,23 @@ export function engineEnv(config: HeliumConfig): Record<string, string> {
     name: "Local", package: compatible, settings: { baseURL: config.local.baseURL },
     models: Object.fromEntries(config.local.models.map((id) => [id, {}])),
   };
+  // Define the chosen BYOK models so that ids newer than the engine's catalogue still work.
+  for (const id of [config.model, config.small]) {
+    const [provider, ...rest] = id?.split("/") ?? [];
+    if (!provider || provider === "helium" || provider === "local") continue;
+    const entry = (providers[provider] ??= { models: {} }) as { models: Record<string, object> };
+    entry.models[rest.join("/")] = {};
+  }
+  const rule = (action: string, effect: string) => ({ action, resource: "*", effect });
+  const permissions = [
+    rule("edit", config.askEdit ? "ask" : "allow"), rule("shell", config.askShell ? "ask" : "allow"),
+    rule("external_directory", config.external ? "ask" : "deny"),
+  ];
+  const agents = config.small && !config.model.startsWith("helium/") ? { title: { model: config.small } } : undefined;
   const engine = join(stateDir(), "engine");
+  writeEngineFiles(join(engine, "config", "opencode"), config);
   return {
-    OPENCODE_CONFIG_CONTENT: JSON.stringify({ $schema: "https://opencode.ai/config.json", model: config.model, providers }),
+    OPENCODE_CONFIG_CONTENT: JSON.stringify({ $schema: "https://opencode.ai/config.json", model: config.model, providers, permissions, agents }),
     OPENCODE_DISABLE_PROJECT_CONFIG: "1",
     OPENCODE_DISABLE_AUTOUPDATE: "1",
     OPENCODE_DISABLE_FREE_MODELS: "1",

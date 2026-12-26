@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { invocation, scopedEnv } from "./adapters.ts";
 import { loadConfig, readJson, writeJson } from "./config.ts";
 import * as git from "./git.ts";
+import { startProxy } from "./proxy.ts";
 import { buildPrompt, summarize } from "./handoff.ts";
 import { stateDir } from "./paths.ts";
 import { exec, sanitize } from "./process.ts";
@@ -64,6 +65,17 @@ export function applyRun(id: string, n?: number): boolean {
 }
 
 async function execute(run: Run, options: Options): Promise<Run> {
+  const proxy = startProxy();
+  process.env.HELIUM_PROXY_URL = proxy.url;
+  try {
+    return await steps(run, options);
+  } finally {
+    proxy.stop();
+    delete process.env.HELIUM_PROXY_URL;
+  }
+}
+
+async function steps(run: Run, options: Options): Promise<Run> {
   const emit = options.onEvent ?? (() => {});
   const worktree = tree(run.id);
   emit({ type: "run", runId: run.id, worktree });

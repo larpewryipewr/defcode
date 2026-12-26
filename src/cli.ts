@@ -2,12 +2,16 @@
 import { spawn } from "cross-spawn";
 import { z } from "zod";
 import { engineBinary, scopedEnv } from "./adapters.ts";
-import { engineEnv, loadConfig, readJson, saveKey } from "./config.ts";
+import { engineEnv, loadConfig, readJson, saveKey, VERSION } from "./config.ts";
 import * as duet from "./duet.ts";
+import { gui } from "./gui/server.ts";
 import { migrate } from "./migrate.ts";
+import { startProxy } from "./proxy.ts";
 import { Pipeline, type Step } from "./schema.ts";
 
-const USAGE = `helium                                   chat (OpenCode engine, GPT 6 Luna by default)
+const USAGE = `helium ${VERSION}
+helium                                   terminal chat, GPT 6 Luna by default
+helium gui [project]                     desktop window
 helium auth set <provider>               read a key from stdin
 helium migrate [--dry-run] [--force]     import 0.3.x settings
 helium duet run <pipeline.json> <task> [--json]
@@ -20,8 +24,11 @@ async function main(argv: string[]): Promise<number> {
   const flags = new Set(argv.filter((a) => a.startsWith("--")));
   const [command, sub, ...rest] = argv.filter((a) => !a.startsWith("--"));
   if (flags.has("--help")) return console.log(USAGE), 0;
+  if (flags.has("--version")) return console.log(`helium ${VERSION}`), 0;
+  if (command === "gui") return gui(sub ?? process.cwd(), !flags.has("--no-open"));
 
   if (!command) {
+    process.env.HELIUM_PROXY_URL = startProxy().url;
     const env = scopedEnv({ adapter: "helium", passEnv: [] } as unknown as Step, engineEnv(loadConfig()));
     if (!env.HELIUM_API_KEY && loadConfig().model.startsWith("helium/")) throw new Error("No Helium key. Run: helium auth set helium");
     const child = spawn(engineBinary(), ["--standalone"], { stdio: "inherit", env });

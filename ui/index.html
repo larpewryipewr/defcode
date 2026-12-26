@@ -1,0 +1,220 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>helium</title>
+<style>
+:root{--bg:#0e1414;--panel:#1a2020;--card:#242a2a;--sel:#314b4a;--acc:#7fd3d3;--box:#004e4f;--on:#003737;--text:#dde4e3;--mut:#bec9c8;--line:#3f4949;--del:#4a2423;--add:#1f4329}
+:root[data-accent=blue]{--sel:#33445c;--acc:#9ecaff;--box:#00497d;--on:#003258}
+:root[data-accent=violet]{--sel:#443a57;--acc:#d3bcfd;--box:#4f378b;--on:#381e72}
+:root[data-mode=light]{--bg:#f4fbfa;--panel:#e9f1f0;--card:#dee8e7;--sel:#cce8e7;--acc:#00696b;--box:#9cf1f1;--on:#fff;--text:#161d1d;--mut:#3f4949;--line:#bec9c8;--del:#ffdad6;--add:#cdeed0}
+:root[data-mode=light][data-accent=blue]{--sel:#d6e3ff;--acc:#0061a4;--box:#d1e4ff}
+:root[data-mode=light][data-accent=violet]{--sel:#e9ddff;--acc:#65558f;--box:#eaddff}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.45 Roboto,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid transparent;background:none;border-radius:99px;padding:11px 22px;color:var(--acc)}
+button.fill{background:var(--acc);color:var(--on);font-weight:500}button.tonal{background:var(--sel);color:var(--text)}button.out{border-color:var(--line)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px 16px;width:100%}
+.logo{display:flex;align-items:center;gap:10px;font-size:24px;font-weight:500}.logo svg{width:32px;height:32px;stroke:var(--acc);fill:none;stroke-width:2}
+header.top{display:flex;justify-content:space-between;align-items:center;padding:22px 36px;flex-wrap:wrap;gap:12px}
+.steps span{padding:8px 18px;border-radius:8px;color:var(--mut)}.steps span.on{background:var(--box);color:var(--text)}
+.wizard{max-width:695px;margin:0 auto;padding:12px 20px 40px}h1{font-weight:400;font-size:34px;margin:8px 0}h3{font-size:15px;margin:18px 0 8px}
+.sub{color:var(--mut);margin:0 0 20px}
+.opt{display:flex;gap:18px;align-items:center;width:100%;text-align:left;background:var(--panel);border-radius:18px;padding:14px 22px;margin-bottom:12px;color:var(--text)}
+.opt small{display:block;color:var(--mut)}.opt i{width:18px;height:18px;border-radius:50%;background:#fff;flex:none}
+.opt.on{background:var(--sel)}.opt.on i{background:var(--acc);box-shadow:0 0 0 3px var(--sel),0 0 0 4px var(--mut)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px}
+.app{display:grid;grid-template-columns:295px minmax(0,1fr) 250px;height:100%}.app.nofiles{grid-template-columns:295px minmax(0,1fr)}
+aside{background:var(--panel);padding:18px 13px;display:flex;flex-direction:column;gap:6px;overflow:auto;min-height:0}
+aside .new{background:var(--box);border-radius:18px;padding:18px;margin:16px 0 14px;color:var(--text)}
+aside .item{text-align:left;color:var(--mut);padding:11px 18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}aside .item.on{background:var(--sel);color:var(--text)}
+main{display:flex;flex-direction:column;min-height:0}.head{padding:16px 26px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center}
+.head b{font-size:21px;font-weight:400;display:block}.head small{color:var(--mut)}
+#log{flex:1;overflow:auto;padding:22px 26px;display:flex;flex-direction:column;gap:14px}
+.user{align-self:flex-end;background:var(--box);border-radius:18px 18px 4px 18px;padding:14px 22px;max-width:75%;white-space:pre-wrap;overflow-wrap:anywhere}
+.bot{white-space:pre-wrap;overflow-wrap:anywhere}.card{border:1px solid var(--line);border-radius:14px;padding:12px 18px;flex:none}.card b{color:var(--acc);font-weight:500;margin-right:10px}
+code,pre,.mono{font-family:"Roboto Mono",ui-monospace,monospace;font-size:13px}
+pre.diff{margin:0;background:var(--panel);border-radius:10px;overflow:auto;padding:6px 0;max-height:360px;flex:none}pre.diff div{padding:4px 16px;white-space:pre}
+pre.diff .p{background:var(--add)}pre.diff .m{background:var(--del)}
+.ask{background:var(--card);border-radius:18px;padding:16px 18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;flex:none}.ask span{flex:1;min-width:180px;overflow-wrap:anywhere}
+.composer{background:var(--card);border-radius:22px;margin:0 26px 20px;padding:12px 16px}
+.composer textarea{border:0;background:none;resize:none;padding:8px}.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{border-color:var(--line);border-radius:8px;color:var(--text)}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.bar .end{margin-left:auto}
+.files{border-left:1px solid var(--line)}.files .item{font-family:"Roboto Mono",ui-monospace,monospace;font-size:13px;border-radius:8px;padding:7px 10px;display:flex;justify-content:space-between}
+.files em{color:var(--acc);font-style:normal}
+.settings{max-width:520px;margin:0 auto;width:100%;padding:18px 20px;overflow:auto}
+.group{background:var(--panel);border-radius:16px;padding:16px;margin-bottom:12px}.group .row select,.group .row input[list]{width:200px}.group input[type=checkbox]{width:18px;height:18px;accent-color:var(--acc)}
+.pill{border-color:var(--line);color:var(--text);padding:8px 16px;margin:0 6px 6px 0}.pill.on{background:var(--sel)}
+.menu{display:none}.error{color:#ffb4ab;white-space:pre-wrap}
+@media(max-width:800px){.app,.app.nofiles{grid-template-columns:1fr}.app>aside{display:none}.app.open>aside:first-child{display:flex;position:fixed;inset:0 20% 0 0;z-index:2;box-shadow:0 0 40px #000}
+.menu{display:inline-block;padding:6px 12px}header.top{padding:16px}.grid{grid-template-columns:1fr}.composer{margin:0 10px 10px}#log{padding:16px}.user{max-width:90%}}
+</style></head><body><div id="root" style="height:100%"></div>
+<script>
+'use strict';
+const VERSION='1.0 (Based on OpenCode 2.6.7)';
+const LANGS={ru:['Русский','Russian'],en:['English','Английский'],de:['Deutsch','Немецкий'],es:['Español','Испанский'],fr:['Français','Французский'],zh:['中文','Китайский']};
+// ru, en, de, es, fr, zh
+const T={
+prov:['Выберите провайдера','Choose a provider','Anbieter wählen','Elige un proveedor','Choisissez un fournisseur','选择提供商'],
+provSub:['Провайдера можно сменить позже.','You can change it later.','Später änderbar.','Puedes cambiarlo después.','Modifiable plus tard.','以后可以更改。'],
+key:['API-ключ','API key','API-Schlüssel','Clave API','Clé API','API 密钥'],paste:['Вставьте ключ','Paste the key','Schlüssel einfügen','Pega la clave','Collez la clé','粘贴密钥'],
+saved:['Ключ сохранён, можно оставить пустым','Key saved, leave empty to keep it','Schlüssel gespeichert','Clave guardada','Clé enregistrée','密钥已保存'],
+models:['Выберите модели','Choose models','Modelle wählen','Elige modelos','Choisissez les modèles','选择模型'],
+main:['Основная модель','Main model','Hauptmodell','Modelo principal','Modèle principal','主模型'],fast:['Быстрая модель','Fast model','Schnelles Modell','Modelo rápido','Modèle rapide','快速模型'],
+lang:['Выберите язык','Choose a language','Sprache wählen','Elige el idioma','Choisissez la langue','选择语言'],
+next:['Далее','Next','Weiter','Siguiente','Suivant','下一步'],back:['Назад','Back','Zurück','Atrás','Retour','返回'],start:['Начать работу','Start','Loslegen','Empezar','Commencer','开始'],
+newchat:['+ Новый чат','+ New chat','+ Neuer Chat','+ Nuevo chat','+ Nouvelle discussion','+ 新对话'],settings:['Настройки','Settings','Einstellungen','Ajustes','Réglages','设置'],
+task:['Опишите задачу, @ добавит файл','Describe the task, @ adds a file','Aufgabe beschreiben, @ fügt Datei hinzu','Describe la tarea, @ añade un archivo','Décrivez la tâche, @ ajoute un fichier','描述任务，@ 添加文件'],
+file:['+ Файл','+ File','+ Datei','+ Archivo','+ Fichier','+ 文件'],plan:['План','Plan','Plan','Plan','Plan','计划'],build:['Сборка','Build','Bauen','Construir','Construire','构建'],
+send:['Отправить','Send','Senden','Enviar','Envoyer','发送'],stop:['Стоп','Stop','Stopp','Parar','Arrêter','停止'],
+files:['Файлы проекта','Project files','Projektdateien','Archivos','Fichiers','项目文件'],changed:['изменён','changed','geändert','modificado','modifié','已修改'],
+allow:['Разрешить','Allow','Erlauben','Permitir','Autoriser','允许'],deny:['Отклонить','Reject','Ablehnen','Rechazar','Refuser','拒绝'],
+theme:['Тема','Theme','Design','Tema','Thème','主题'],accent:['Цвет акцента','Accent colour','Akzentfarbe','Color de acento','Couleur','强调色'],
+dark:['Тёмная','Dark','Dunkel','Oscuro','Sombre','深色'],light:['Светлая','Light','Hell','Claro','Clair','浅色'],system:['Как в системе','System','System','Sistema','Système','跟随系统'],
+teal:['Бирюзовый','Teal','Türkis','Turquesa','Turquoise','青色'],blue:['Синий','Blue','Blau','Azul','Bleu','蓝色'],violet:['Фиолетовый','Violet','Violett','Violeta','Violet','紫色'],
+perms:['Файлы и разрешения','Files and permissions','Dateien und Rechte','Archivos y permisos','Fichiers et permissions','文件与权限'],
+askEdit:['Спрашивать перед изменением файлов','Ask before editing files','Vor Dateiänderungen fragen','Preguntar antes de editar','Demander avant de modifier','修改文件前询问'],
+askShell:['Спрашивать перед запуском команд','Ask before running commands','Vor Befehlen fragen','Preguntar antes de ejecutar','Demander avant d’exécuter','运行命令前询问'],
+hideIgnored:['Скрывать файлы из .gitignore','Hide files in .gitignore','.gitignore-Dateien ausblenden','Ocultar archivos de .gitignore','Masquer .gitignore','隐藏 .gitignore 文件'],
+external:['Разрешить доступ за пределами проекта','Allow access outside the project','Zugriff außerhalb erlauben','Permitir acceso externo','Accès hors du projet','允许访问项目外'],
+done:['Готово','Done','Fertig','Listo','Terminé','完成']};
+const PROVIDERS=[['helium','Helium','GPT 6 Luna'],['anthropic','Anthropic','Claude'],['openai','OpenAI','GPT'],['openrouter','OpenRouter','OpenRouter'],['ollama','Ollama','localhost']];
+const MODELS={helium:[['gpt-6-luna','GPT 6 Luna']],anthropic:[['claude-sonnet-5-6','Claude Sonnet 5.6'],['claude-opus-5-6','Claude Opus 5.6'],['claude-haiku-5-5','Claude Haiku 5.5']],openai:[['gpt-6-luna','GPT 6 Luna']],openrouter:[['anthropic/claude-sonnet-5.6','Claude Sonnet 5.6']],ollama:[['qwen3','qwen3']]};
+
+const native=window.HeliumNative, token=location.hash.slice(1)||sessionStorage.getItem('t')||'';
+if(!native&&location.hash){sessionStorage.setItem('t',token);history.replaceState(null,'',location.pathname)}
+let S={provider:'helium',model:'gpt-6-luna',small:'',language:'ru',theme:'dark',accent:'teal',askEdit:true,askShell:true,hideIgnored:true,external:false};
+let st={view:'chat',step:1,chats:[],current:null,items:[],attach:[],agent:'build',busy:false,files:[],changed:[],project:'',branch:'',hasKey:{},setup:false,error:'',draft:''};
+const t=k=>T[k][Math.max(0,Object.keys(LANGS).indexOf(S.language))];
+const h=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(k.startsWith('on'))e[k]=v;else if(k in e&&k!=='list')e[k]=v;else e.setAttribute(k,v)}e.append(...kids.flat(Infinity).filter(x=>x!=null&&x!==false));return e};
+const logo=()=>{const d=h('div',{className:'logo'});d.innerHTML='<svg viewBox="0 0 32 32"><g id="a"><path d="M16 16V2M12 4l4 4 4-4M16 16v14M12 28l4-4 4 4"/></g><use href="#a" transform="rotate(60 16 16)"/><use href="#a" transform="rotate(120 16 16)"/></svg>';d.append('helium');return d};
+
+// ---- backends: the desktop talks to the local helium server, Android calls the API directly ----
+const pending={};let seq=0;
+window.heliumReply=(id,status,body)=>{const p=pending[id];delete pending[id];if(p)p({status,body})};
+const post=(url,headers,body)=>new Promise(r=>{const id=String(++seq);pending[id]=r;native.post(id,url,JSON.stringify(headers),JSON.stringify(body))});
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const mobile={
+  async state(){const saved=load('settings',null),keys=load('keys',{});return{settings:saved||S,setup:!saved,hasKey:Object.fromEntries(Object.keys(keys).map(k=>[k,true])),chats:load('chats',[]).map(c=>({id:c.id,title:c.title})),files:[],changed:[],project:'Android',branch:''}},
+  async save({settings,key}){store('settings',settings);if(key){store('keys',{...load('keys',{}),[settings.provider]:key})}},
+  async history({id}){return(load('chats',[]).find(c=>c.id===id)||{items:[]}).items},
+  async send({id,text}){
+    const chats=load('chats',[]);let chat=chats.find(c=>c.id===id);
+    if(!chat){chat={id:'c'+Date.now(),title:text.slice(0,40),items:[]};chats.unshift(chat)}
+    chat.items.push({kind:'user',text});store('chats',chats);st.current=chat.id;st.chats=chats;
+    const key=load('keys',{})[S.provider]||'', msgs=chat.items.map(i=>({role:i.kind==='user'?'user':'assistant',content:i.text}));
+    const system='Answer in '+LANGS[S.language][0]+'.';
+    const claude=S.provider==='anthropic';
+    const url={helium:'https://def-code-join.base44.app/api/v1/chat/completions',openai:'https://api.openai.com/v1/chat/completions',openrouter:'https://openrouter.ai/api/v1/chat/completions',anthropic:'https://api.anthropic.com/v1/messages'}[S.provider];
+    if(!url)throw new Error('Ollama: desktop only');
+    const r=await post(url,claude?{'x-api-key':key,'anthropic-version':'2023-06-01'}:{authorization:'Bearer '+key},
+      claude?{model:S.model,max_tokens:8192,system,messages:msgs}:{model:S.model,messages:[{role:'system',content:system},...msgs]});
+    let data;try{data=JSON.parse(r.body)}catch{throw new Error('HTTP '+r.status+' '+r.body.slice(0,200))}
+    if(r.status>=400||data.error)throw new Error(data.error?.message||data.message||'HTTP '+r.status);
+    const answer=data.choices?.[0]?.message?.content??data.content?.filter?.(c=>c.type==='text').map(c=>c.text).join('')??data.response;
+    if(!answer)throw new Error('Empty reply');
+    chat.items.push({kind:'bot',text:answer});store('chats',chats);st.busy=false;if(st.current===chat.id)st.items=chat.items.slice();return{id:chat.id}
+  }};
+const desktop=new Proxy({},{get:(_,method)=>async params=>{
+  const r=await fetch('/rpc',{method:'POST',headers:{'x-helium-token':token,'content-type':'application/json'},body:JSON.stringify({method,params})});
+  const data=await r.json();if(data.error)throw new Error(data.error);return data.result}});
+const api=native?mobile:desktop;
+
+function theme(){const m=S.theme==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):S.theme;
+  Object.assign(document.documentElement.dataset,{mode:m,accent:S.accent});document.documentElement.lang=S.language;native?.bars?.(m==='light')}
+async function guard(fn){try{st.error='';await fn()}catch(e){st.error=e.message;st.busy=false}render()}
+const refresh=async()=>{const d=await api.state();Object.assign(S,d.settings);Object.assign(st,{chats:d.chats,files:d.files,changed:d.changed,project:d.project,branch:d.branch,hasKey:d.hasKey,setup:d.setup});theme()};
+let key='';
+const save=()=>guard(async()=>{await api.save({settings:S,key});key='';await refresh()});
+
+const option=(on,title,sub,click)=>h('button',{className:'opt'+(on?' on':''),onclick:click},h('i'),h('span',{},title,sub&&h('small',{},sub)));
+const keyField=()=>S.provider==='ollama'?null:h('div',{},h('h3',{},t('key')),h('input',{type:'password',value:key,placeholder:st.hasKey[S.provider]?t('saved'):t('paste'),oninput:e=>key=e.target.value}));
+const setProvider=p=>{S.provider=p;S.model=MODELS[p][0][0];S.small=p==='anthropic'?'claude-haiku-5-5':''};
+function modelInput(field){const id='m-'+field;return h('span',{},h('input',{list:id,value:S[field]||S.model,onchange:e=>{S[field]=e.target.value.trim()}}),h('datalist',{id},MODELS[S.provider].map(([v,n])=>h('option',{value:v},n))))}
+function wizard(){
+  const nav=(...b)=>h('div',{className:'row'},b);
+  const go=n=>()=>{st.step=n;render()};
+  let body;
+  if(st.step===1)body=[h('h1',{},t('prov')),h('p',{className:'sub'},t('provSub')),
+    PROVIDERS.filter(p=>!native||p[0]!=='ollama').map(([id,n,d])=>option(S.provider===id,n,d,()=>{setProvider(id);render()})),keyField(),nav(h('span'),h('button',{className:'fill',onclick:go(2)},t('next')))];
+  if(st.step===2)body=[h('h1',{},t('models')),h('h3',{},t('main')),
+    MODELS[S.provider].map(([id,n])=>option(S.model===id,n,id,()=>{S.model=id;render()})),
+    ['openai','openrouter','ollama'].includes(S.provider)&&modelInput('model'),
+    S.provider==='anthropic'&&[h('h3',{},t('fast')),option(true,'Claude Haiku 5.5','claude-haiku-5-5',()=>{})],
+    nav(h('button',{onclick:go(1)},t('back')),h('button',{className:'fill',onclick:go(3)},t('next')))];
+  if(st.step===3)body=[h('h1',{},t('lang')),h('div',{className:'grid'},Object.entries(LANGS).map(([id,[n,s]])=>option(S.language===id,n,s,()=>{S.language=id;render()}))),
+    nav(h('button',{onclick:go(2)},t('back')),h('button',{className:'fill',onclick:()=>save()},t('start')))];
+  return h('div',{style:'height:100%;overflow:auto'},h('header',{className:'top'},logo(),h('div',{className:'steps'},['1','2','3'].map(n=>h('span',{className:st.step==n?'on':''},n)))),
+    h('div',{className:'wizard'},body,h('p',{className:'error'},st.error),h('p',{className:'sub'},VERSION)));
+}
+function settings(){
+  const pills=(field,list)=>h('div',{},list.map(v=>h('button',{className:'pill'+(S[field]===v?' on':''),onclick:()=>{S[field]=v;theme();render()}},t(v))));
+  const select=(value,list,on)=>h('select',{onchange:e=>{on(e.target.value);render()}},list.map(([v,n])=>h('option',{value:v,selected:v===value},n)));
+  const row=(label,el)=>h('label',{className:'row'},label,el);
+  return h('div',{style:'height:100%;overflow:auto'},h('div',{className:'settings'},logo(),h('h1',{},t('settings')),
+    h('div',{className:'group'},h('h3',{},t('theme')),pills('theme',['dark','light','system']),h('h3',{},t('accent')),pills('accent',['teal','blue','violet'])),
+    h('div',{className:'group'},row('Provider',select(S.provider,PROVIDERS.filter(p=>!native||p[0]!=='ollama').map(p=>[p[0],p[1]]),v=>setProvider(v))),
+      row(t('main'),modelInput('model')),S.provider!=='helium'&&!native&&row(t('fast'),modelInput('small')),keyField()),
+    h('div',{className:'group'},row(t('lang'),select(S.language,Object.entries(LANGS).map(([k,v])=>[k,v[0]]),v=>S.language=v))),
+    !native&&h('div',{className:'group'},h('h3',{},t('perms')),['askEdit','askShell','hideIgnored','external'].map(k=>row(t(k),h('input',{type:'checkbox',checked:S[k],onchange:e=>S[k]=e.target.checked})))),
+    h('p',{className:'sub'},'helium '+VERSION),h('p',{className:'error'},st.error),
+    h('button',{className:'fill',onclick:()=>guard(async()=>{await api.save({settings:S,key});key='';await refresh();st.view='chat'})},t('done'))));
+}
+const diffView=text=>h('pre',{className:'diff'},text.split('\n').filter(l=>!/^(diff|index|---|\+\+\+|new file|deleted file) /.test(l)).map(l=>h('div',{className:l[0]==='+'?'p':l[0]==='-'?'m':''},l||' ')));
+function item(i){
+  if(i.kind==='user')return h('div',{className:'user'},i.files?.length?h('small',{},i.files.join(', ')+'\n'):null,i.text);
+  if(i.kind==='bot')return h('div',{className:'bot'},i.text);
+  if(i.kind==='diff')return diffView(i.text);
+  if(i.kind==='tool')return h('div',{className:'card'},h('b',{},i.name),h('code',{},i.detail||''));
+  if(i.kind==='ask'){const answer=decision=>guard(async()=>{await api.permission({id:i.session,requestID:i.id,decision});st.items=st.items.filter(x=>x!==i)});
+    return h('div',{className:'ask'},h('span',{},i.action+': ',h('code',{},i.resources.join(', '))),h('button',{className:'out',onclick:()=>answer('reject')},t('deny')),h('button',{className:'fill',onclick:()=>answer('once')},t('allow')))}
+}
+const open=id=>guard(async()=>{st.current=id;st.view='chat';st.items=id?await api.history({id}):[];st.busy=false;document.querySelector('.app')?.classList.remove('open')});
+function send(){
+  const text=st.draft.trim();if(!text||st.busy)return;
+  const files=st.attach.slice();st.draft='';st.attach=[];st.busy=true;
+  st.items.push({kind:'user',text,files:files.map(f=>f.name)});render();
+  guard(async()=>{const r=await api.send({id:st.current,text,files,agent:st.agent});st.current=r.id;if(native)await refresh()});
+}
+function attach(list){for(const f of list){if(f.size>5e6){st.error=f.name+': > 5 MB';continue}const r=new FileReader();r.onload=()=>{st.attach.push({name:f.name,uri:r.result});render()};r.readAsDataURL(f)}}
+function chat(){
+  const current=st.chats.find(c=>c.id===st.current);
+  const picker=h('input',{type:'file',multiple:true,hidden:true,onchange:e=>attach(e.target.files)});
+  const input=h('textarea',{rows:2,value:st.draft,placeholder:t('task'),oninput:e=>st.draft=e.target.value,
+    onkeydown:e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}}});
+  const app=h('div',{className:'app'+(native?' nofiles':'')},
+    h('aside',{},logo(),h('button',{className:'new',onclick:()=>open(null)},t('newchat')),
+      st.chats.map(c=>h('button',{className:'item'+(c.id===st.current?' on':''),onclick:()=>open(c.id)},c.title)),
+      h('button',{className:'item',style:'margin-top:auto',onclick:()=>{st.view='settings';render()}},t('settings'))),
+    h('main',{ondragover:e=>e.preventDefault(),ondrop:e=>{e.preventDefault();if(!native)attach(e.dataTransfer.files)}},
+      h('div',{className:'head'},h('button',{className:'menu',ariaLabel:'menu',onclick:()=>app.classList.toggle('open')},'☰'),
+        h('div',{},h('b',{},current?.title||'helium'),h('small',{},st.project+(st.branch?', '+st.branch:'')))),
+      h('div',{id:'log'},st.items.map(item),st.busy&&h('div',{className:'sub'},'…'),st.error&&h('div',{className:'error'},st.error)),
+      h('div',{className:'composer'},h('div',{className:'chips'},st.attach.map((f,n)=>h('button',{onclick:()=>{st.attach.splice(n,1);render()}},f.name+'  ×'))),input,
+        h('div',{className:'bar'},!native&&[picker,h('button',{className:'tonal',onclick:()=>picker.click()},t('file')),
+            ['plan','build'].map(a=>h('button',{className:st.agent===a?'fill':'out',onclick:()=>{st.agent=a;render()}},t(a)))],
+          h('button',{onclick:()=>{st.view='settings';render()}},(MODELS[S.provider].find(m=>m[0]===S.model)||[0,S.model])[1]),
+          st.busy&&!native?h('button',{className:'fill end',onclick:()=>guard(()=>api.stop({id:st.current}))},t('stop')):h('button',{className:'fill end',disabled:st.busy,onclick:send},t('send'))))),
+    !native&&h('aside',{className:'files'},h('h3',{},t('files')),st.files.map(f=>h('button',{className:'item',title:f,onclick:()=>{st.draft+='@'+f+' ';render()}},f,st.changed.includes(f)&&h('em',{},t('changed'))))));
+  return app;
+}
+function render(){
+  const root=document.getElementById('root'),old=document.getElementById('log'),top=old?.scrollTop,bottom=!old||old.scrollHeight-old.scrollTop-old.clientHeight<80,typing=document.activeElement?.tagName==='TEXTAREA';
+  root.replaceChildren(st.setup?wizard():st.view==='settings'?settings():chat());
+  const log=document.getElementById('log');if(log)log.scrollTop=bottom?log.scrollHeight:top;
+  if(typing){const a=root.querySelector('textarea');if(a){a.focus();a.setSelectionRange(a.value.length,a.value.length)}}
+}
+function onEvent(e){
+  if(e.type==='title'){const c=st.chats.find(c=>c.id===e.id);if(c)c.title=e.title;else st.chats.unshift({id:e.id,title:e.title})}
+  else if(e.type==='session'){st.current=e.id;st.chats.unshift({id:e.id,title:e.title})}
+  else if(e.id!==st.current)return;
+  else if(e.type==='delta'){const last=st.items.at(-1);if(last?.kind==='bot'&&last.key===e.key)last.text+=e.text;else st.items.push({kind:'bot',key:e.key,text:e.text})}
+  else if(e.type==='tool')st.items.push({kind:'tool',name:e.name,detail:e.detail},...(e.patch?[{kind:'diff',text:e.patch}]:[]));
+  else if(e.type==='ask')st.items.push({kind:'ask',session:e.id,id:e.requestID,action:e.action,resources:e.resources});
+  else if(e.type==='done'){st.busy=false;if(e.error)st.error=e.error;if(e.diff)st.items.push({kind:'diff',text:e.diff});st.changed=e.changed||st.changed;st.files=e.files||st.files}
+  render();
+}
+addEventListener('helium',e=>onEvent(e.detail));
+if(!native)new EventSource('/events?token='+encodeURIComponent(token)).onmessage=m=>onEvent(JSON.parse(m.data));
+guard(refresh);
+</script></body></html>
