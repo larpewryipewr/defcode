@@ -16,9 +16,9 @@ jobs:
         include:
           - { os: ubuntu-24.04, target: linux-x64, engine: linux-x64 }
           - { os: windows-latest, target: windows-x64, engine: windows-x64 }
-          - { os: macos-15-intel, target: darwin-x64, engine: darwin-x64 }
-          # Apple Silicon is cross-built on the Intel Mac: arm64 runners stayed queued.
-          - { os: macos-15-intel, target: darwin-arm64, engine: darwin-arm64 }
+          # macOS is cross-built on Linux: hosted Mac runners were never assigned. Bun signs ad hoc.
+          - { os: ubuntu-24.04, target: darwin-x64, engine: darwin-x64 }
+          - { os: ubuntu-24.04, target: darwin-arm64, engine: darwin-arm64 }
     name: desktop ${{ matrix.target }}
     runs-on: ${{ matrix.os }}
     steps:
@@ -46,14 +46,14 @@ jobs:
           HELIUM_BUILD_KEY: ${{ secrets.HELIUM_BUILD_KEY }}
         run: |
           bun install
-          if [ "$RUNNER_OS" != "Windows" ]; then bun test; fi
+          if [ "${{ matrix.target }}" = "linux-x64" ]; then bun test; fi
           engine=$(find "$RUNNER_TEMP/engine/packages/cli/dist" -type f \( -name opencode -o -name opencode.exe \) | head -1)
           HELIUM_ENGINE="$engine" HELIUM_TARGET=${{ matrix.target }} bun run build
-          if [ "$RUNNER_OS" = "macOS" ]; then codesign --force --sign - dist/helium dist/helium-engine; fi
-          if [ "${{ matrix.target }}" != "darwin-arm64" ]; then
-            ./dist/helium --version
-            ./dist/helium-engine --version
-          fi
+          case "${{ matrix.target }}" in
+            darwin-arm64) python3 scripts/verify-macho.py dist/helium; python3 scripts/verify-macho.py dist/helium-engine ;;
+            darwin-*) file dist/helium dist/helium-engine ;;
+            *) ./dist/helium --version; ./dist/helium-engine --version ;;
+          esac
       - name: Package
         shell: bash
         run: |
