@@ -90,3 +90,7 @@ bun run build
 ## Лицензии и благодарности
 
 Движок собран из OpenCode v2.6.7 (лицензия MIT). Проект **не связан** с командой OpenCode. Спасибо авторам OpenCode.
+
+Co-authored-by: Claude <noreply@anthropic.com>
+
+Co-authored-by: Qwen-Coder <qwen-coder@alibabacloud.com>
