@@ -1,54 +1,92 @@
-# helium 1.0 (Based on OpenCode 2.6.7)
+# Helium 1.0
 
-Desktop GUI: `helium gui [project]`. Android: `android/`. Both use `ui/index.html`. [Release notes](docs/release-1.0.md). Release builds compile the engine from OpenCode v2.6.7 with `scripts/brand-engine.ts` (MIT); `bun run` from source uses the unbranded npm engine.
+Инструмент для программирования с ИИ: чат в терминале и GUI, построенный на движке OpenCode 2.6.7.
 
+## Возможности
 
-```
-helium CLI / UI ──► Duet orchestrator ──► adapters ──► helium (bundled OpenCode 2.6.7) | opencode | claude | codex | custom
-      │                    │
-      │                    ├─ handoff: task + previous report + diff from the base
-      │                    └─ git: disposable worktree + one snapshot per step
-      └─ config: own folders, BYOK keys, built-in "helium" provider (GPT 6 Luna only)
-```
+- **Чат с ИИ** в терминале и в браузере (GUI).
+- **Модели:** GPT 6 Luna через провайдера Helium (нужен ключ Helium), а также Anthropic, OpenAI, OpenRouter и другие со своими ключами; Ollama — в GUI.
+- **Luna отвечает целиком**, а не по частям.
+- **Темы:** бирюзовая, синяя, фиолетовая; тёмная и светлая.
+- **Helium Duet** — цепочка из до 5 шагов с агентами `helium`, OpenCode, Claude Code, Codex CLI или своим CLI. Изменения попадают в проект только после команды apply.
+- **Android:** только чат, без доступа к файлам и командам.
 
-| File | Role |
+## Установка
+
+Скачайте архив для своей системы со [страницы релиза](https://github.com/larpewryipewr/defcode/releases/tag/v1.0.0) и распакуйте:
+
+| Система | Файл |
 |---|---|
-| `src/schema.ts` | Pipeline schema, 1–5 steps (`helium duet schema` prints JSON Schema) |
-| `src/duet.ts` | Run, resume, rollback, apply; events for the UI (`--json` = NDJSON) |
-| `src/handoff.ts` | Prompt passed between steps |
-| `src/git.ts` | Snapshots in `refs/helium/<run>/<n>` |
-| `src/adapters.ts` | Headless invocation, output parsing, per-CLI environment |
-| `src/process.ts` | Streaming, hard and idle timeouts, process-tree kill |
-| `src/config.ts`, `src/paths.ts`, `src/migrate.ts` | 1.0 settings, isolation from 0.3.x, migration |
-| `src/proxy.ts` | Removes `stream` / `stream_options` for the Helium backend and re-streams the answer |
-| `src/gui/server.ts`, `ui/`, `android/` | Desktop and Android GUI |
-| `src/themes.ts` | Terminal themes |
-| `legacy-gateway/` | "DefCode закрыт" stub for old clients |
+| Linux | `helium-1.0-linux-x64.tar.gz` |
+| Windows | `helium-1.0-windows-x64.zip` |
+| macOS (Intel) | `helium-1.0-darwin-x64.tar.gz` |
+| macOS (Apple Silicon) | `helium-1.0-darwin-arm64.tar.gz` |
+| Android | `helium-1.0-android.apk` |
 
-## Quick start
+Пример для Linux:
 
-Requires Bun, Git, and whichever CLIs your pipeline uses.
-
-```
-bun install && bun link
-export HELIUM_API_KEY=...        # or: helium auth set helium
-helium                           # chat, GPT 6 Luna
-helium duet run examples/duet.json "add input validation"
-helium duet apply <run>          # nothing touches your files before this
-helium duet rollback <run> 2     # state after step 2
-helium duet resume <run> 3       # rerun from step 3
+```bash
+mkdir -p ~/helium ~/.local/bin
+tar -xzf helium-1.0-linux-x64.tar.gz -C ~/helium
+ln -sf ~/helium/helium ~/.local/bin/helium   # команда helium из любой папки
+helium --version
 ```
 
-The example uses `claude`, `codex` and `opencode`: install them and set their keys, or change the adapters.
+> ⚠️ Windows, macOS и Android на устройствах не проверялись.
 
-## The Helium key
+## Первый запуск и ключ
 
-It is not in the source. `HELIUM_BUILD_KEY=... bun run build` puts it into the binary so GPT 6 Luna works at once, **but anyone with the binary can extract it, and agents running in the helium step can read it**. Limit usage on the backend (quota per install, only `gpt-6-luna`, key rotation). The client-side model restriction can be edited by the user.
+Сохраните ключ Helium (для GPT 6 Luna):
 
-## Limits
+```bash
+helium auth set helium   # введите ваш_ключ
+```
 
-- A worktree protects your files from edits; it is not a sandbox. Agents can still reach the rest of the disk, the network and the shared `.git`.
-- A pipeline file can run commands (`custom`, `setup`). Treat it like a script.
-- Ignored files (`node_modules`, `.env`) are not in the worktree; use `"setup": ["bun","install"]`.
-- Claude write steps use `acceptEdits`; allow commands with `"extraArgs": ["--allowedTools", "Bash(bun test:*)"]`.
-- `migrate` carries provider, model, local URL, language and theme. Keys are entered again.
+Затем запустите чат:
+
+```bash
+helium          # чат в терминале
+helium gui      # окно в браузере (можно указать папку: helium gui [папка])
+```
+
+Если переезжаете с версии 0.3.x (DefCode, проект закрыт) — перенесите настройки:
+
+```bash
+helium migrate
+```
+
+## Helium Duet
+
+Цепочка шагов выполняется по порядку; файлы проекта меняются **только после apply**. Шаги работают в отдельной копии проекта (git worktree) со снимком после каждого шага. Это не песочница.
+
+Запускайте из папки своего проекта: это должен быть git-репозиторий хотя бы с одним коммитом. Пример [`examples/duet.json`](examples/duet.json) лежит в исходниках (в архивах релиза его нет) и использует `claude`, `codex` и `opencode`: установите их или замените в файле.
+
+```bash
+helium duet run /путь/к/исходникам/examples/duet.json "добавь валидацию ввода"
+helium duet apply <run>            # применить изменения к проекту
+helium duet rollback <run> <шаг>   # откатиться к состоянию после шага
+helium duet resume <run> <шаг>     # продолжить с указанного шага
+```
+
+## Сборка из исходников
+
+```bash
+git clone -b helium-1.0 https://github.com/larpewryipewr/defcode helium-code
+cd helium-code
+bun install
+bun run build
+./dist/helium
+```
+
+Такая сборка использует движок из npm без названия helium.
+
+## Ограничения
+
+- Рабочая копия проекта в Duet — не песочница.
+- Android-версия — только чат, без доступа к файлам и командам.
+- Windows, macOS и Android на устройствах не проверялись.
+- Версии 0.3.x относятся к DefCode, который закрыт.
+
+## Лицензии и благодарности
+
+Движок собран из OpenCode v2.6.7 (лицензия MIT). Проект **не связан** с командой OpenCode. Спасибо авторам OpenCode.
