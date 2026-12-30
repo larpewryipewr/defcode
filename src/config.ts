@@ -4,7 +4,10 @@ import { writeEngineFiles } from "./themes.ts";
 import { z } from "zod";
 import { configDir, stateDir } from "./paths.ts";
 
-export const VERSION = "1.0 (Based on OpenCode 2.6.7)";
+import { enginePlugins } from "./plugins.ts";
+import { DEFAULT_EMAIL } from "./credit.ts";
+
+export const VERSION = "1.2 (Based on OpenCode 2.6.7)";
 export const HELIUM_MODEL = "helium/gpt-6-luna";
 export const HELIUM_BASE_URL = "https://def-code-join.base44.app/api/v1";
 /** Set only by scripts/build.ts. Anything embedded in a binary can be extracted from it. */
@@ -23,6 +26,12 @@ export const HeliumConfig = z.strictObject({
   language: z.enum(["ru", "en", "de", "es", "fr", "zh"]).default("ru"),
   theme: z.enum(["dark", "light", "system"]).default("dark"),
   accent: z.enum(["teal", "blue", "violet"]).default("teal"),
+  fontSize: z.number().int().min(12).max(22).default(15),
+  density: z.enum(["compact", "normal"]).default("normal"),
+  filePanel: z.boolean().default(true),
+  mono: z.boolean().default(false),
+  coAuthor: z.boolean().default(true),
+  coEmail: z.string().regex(/^[\w.+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i).default(DEFAULT_EMAIL),
   askEdit: z.boolean().default(true),
   askShell: z.boolean().default(true),
   hideIgnored: z.boolean().default(true),
@@ -103,7 +112,7 @@ export function engineEnv(config: HeliumConfig): Record<string, string> {
   const engine = join(stateDir(), "engine");
   writeEngineFiles(join(engine, "config", "opencode"), config);
   return {
-    OPENCODE_CONFIG_CONTENT: JSON.stringify({ $schema: "https://opencode.ai/config.json", model: config.model, providers, permissions, agents }),
+    OPENCODE_CONFIG_CONTENT: JSON.stringify({ $schema: "https://opencode.ai/config.json", model: config.model, providers, permissions, agents, ...enginePlugins() }),
     OPENCODE_DISABLE_PROJECT_CONFIG: "1",
     OPENCODE_DISABLE_AUTOUPDATE: "1",
     OPENCODE_DISABLE_FREE_MODELS: "1",

@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>helium</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Helium Code 1.2</title>
 <style>
 :root{--bg:#0e1414;--panel:#1a2020;--card:#242a2a;--sel:#314b4a;--acc:#7fd3d3;--box:#004e4f;--on:#003737;--text:#dde4e3;--mut:#bec9c8;--line:#3f4949;--del:#4a2423;--add:#1f4329}
 :root[data-accent=blue]{--sel:#33445c;--acc:#9ecaff;--box:#00497d;--on:#003258}
@@ -47,10 +47,128 @@ pre.diff .p{background:var(--add)}pre.diff .m{background:var(--del)}
 .menu{display:none}.error{color:#ffb4ab;white-space:pre-wrap}
 @media(max-width:800px){.app,.app.nofiles{grid-template-columns:1fr}.app>aside{display:none}.app.open>aside:first-child{display:flex;position:fixed;inset:0 20% 0 0;z-index:2;box-shadow:0 0 40px #000}
 .menu{display:inline-block;padding:6px 12px}header.top{padding:16px}.grid{grid-template-columns:1fr}.composer{margin:0 10px 10px}#log{padding:16px}.user{max-width:90%}}
+:root{color-scheme:dark;--bg:#101113;--panel:#16171a;--card:#1d1f23;--line:#303238;--text:#f4f4f6;--mut:#9d9fa8;--acc:#75dfc3;--on:#07120f;--box:#123d34;--sel:#1d3632}
+:root[data-mode=light]{color-scheme:light;--bg:#fcfcfc;--panel:#f4f4f6;--card:white;--line:#e1e2e7;--mut:#60646e;--text:#1b1d22}
+body{font:var(--size,15px)/1.55 system-ui,sans-serif}
+button{color:inherit;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:8px 12px;transition:background .15s}
+button:hover,.pill.on{background:var(--sel);color:var(--text)}
+button:disabled{opacity:.45;cursor:default}
+button.fill{font-weight:600}button.fill:hover{color:var(--on);filter:brightness(.93)}
+button.tonal{color:var(--acc)}
+svg.ic{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.logo{font-size:17px;font-weight:650;letter-spacing:-.6px;gap:9px;white-space:nowrap}
+.logo svg{width:27px;height:27px;stroke-width:2.4}
+.logo small{font:11px monospace;color:var(--mut);letter-spacing:0;border:1px solid var(--line);border-radius:5px;padding:2px 6px}
+.app{grid-template-columns:248px minmax(0,1fr) 250px}
+.app.nofiles{grid-template-columns:248px minmax(0,1fr)}
+aside{padding:18px 13px 10px;gap:4px;overflow:hidden;border-right:1px solid var(--line)}
+aside .logo{margin:0 6px 6px}
+aside .new{margin:13px 0 20px;justify-content:flex-start;border-radius:9px;background:var(--card);border:1px solid var(--line);padding:10px 12px;color:var(--text);font-size:14px}
+.new svg{color:var(--acc)}
+aside .item{display:flex;justify-content:flex-start;width:100%;font-size:14px;padding:10px;gap:10px;white-space:nowrap;overflow:hidden;color:var(--mut)}
+aside .item span,.head strong,.fileLabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+aside .item.on{color:var(--text);background:var(--card)}
+aside .item:hover{background:var(--card)}
+aside .history{flex:1;overflow:auto;min-height:20px}
+.cap{margin:0 10px 10px;color:var(--mut);font-size:11px;font-weight:600;letter-spacing:1.3px;text-transform:uppercase}
+.hint{font:13px/1.6 system-ui,sans-serif;color:var(--mut)}
+.history .hint{padding:6px 10px}
+main{position:relative;min-width:0}
+.head{padding:0 20px;height:62px;flex:none;font-size:14px;gap:9px}
+.head strong{font-weight:500;max-width:60%}
+.head svg{color:var(--mut)}
+.head button{padding:8px}
+.head .right{margin-left:auto}
+.badge{font:12px monospace;color:var(--mut);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.badge svg{height:15px;width:15px}
+.menu{display:none}
+.files{padding:20px 14px 12px;gap:5px;border-right:0;background:var(--bg)}
+.files .item{padding:6px;justify-content:flex-start;font-size:12px}
+.files .ic{width:15px;height:15px}
+.files .history{padding:8px 0}
+.files strong{display:flex;gap:10px;font-size:14px;align-items:center;padding:0 5px}
+.files .search{font-size:13px;margin:9px 0 0;background:var(--panel);padding:9px 10px}
+.usage{background:var(--card);border-radius:10px;padding:13px;flex:none;margin:12px 0}
+.meter{height:5px;border-radius:8px;overflow:hidden;background:var(--line);margin:10px 0}
+.meter div{height:100%;background:var(--acc)}
+.usage b{font-size:13px;font-weight:600;display:flex;justify-content:space-between}
+.usage .hint{display:block;font-size:12px;overflow-wrap:anywhere}
+.usage strong{font:12px monospace;color:var(--acc)}
+#log{width:min(100%,910px);margin:0 auto;padding:24px 32px}
+main.empty #log{flex:0;padding:0;min-height:0}
+main.empty .center{display:flex;flex:1;justify-content:center;flex-direction:column;overflow:auto;padding-bottom:5vh}
+main.empty .welcome{margin:0 auto 34px;text-align:center}
+.welcome .logo{justify-content:center;font-size:clamp(35px,4.2vw,64px);letter-spacing:-.067em;line-height:1.2;font-weight:750;gap:.31em}
+.welcome .logo svg{width:1.18em;height:1.18em;stroke-width:2.4}
+.welcome .logo small{display:none}
+.welcome .hint{margin-top:14px;font:13px monospace;letter-spacing:.5px}
+.composer{flex:none;padding:14px 16px 12px;width:min(calc(100% - 60px),836px);margin:0 auto 22px;background:var(--card);border:1px solid var(--line);border-radius:15px;box-shadow:0 6px 28px #0001}
+.empty .composer{margin-bottom:14px;width:min(calc(100% - 66px),748px)}
+.composer:focus-within{border-color:var(--acc)}
+.composer textarea{min-height:72px;max-height:24vh;padding:5px 4px;outline:0;display:block;font-size:inherit}
+.composer textarea::placeholder{color:var(--mut)}
+.monoMode .composer textarea,.monoMode .bot,.monoMode .user{font-family:ui-monospace,monospace}
+.bar{margin-top:9px;gap:6px}
+.bar button{padding:7px 10px;font-size:13px}
+.bar button.end{width:36px;height:36px;border-radius:10px;padding:0}
+.bar .model{max-width:42%;overflow:hidden;color:var(--mut)}
+.model span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bar .model svg{width:14px;height:14px}
+.quick{display:flex;justify-content:center;gap:6px;margin:3px auto;font-size:13px;flex-wrap:wrap}
+.quick button{color:var(--mut);padding:7px 10px}
+.quick button:hover{color:var(--text)}
+.quick .ic{color:var(--acc);height:16px;width:16px}
+.user{border-radius:10px;max-width:92%;background:var(--card);padding:12px 16px}
+.bot{padding:6px 0}.bot:before{content:'Helium Code';color:var(--acc);display:block;font-weight:600;font-size:13px;margin-bottom:8px}
+main.empty .error{max-width:660px;margin:8px auto;padding:0 12px}
+.error{overflow-wrap:anywhere;color:#f28281}
+.settings{max-width:680px;padding:20px 22px 40px}
+.settings .group{border:1px solid var(--line);border-radius:13px;padding:20px}
+.group h3:first-child,.group .row:first-child{margin-top:0}
+.settings h1{font-size:26px;font-weight:650;letter-spacing:-.7px;margin:24px 0 16px}
+.settings .row>input,.settings .row>select{min-width:0}
+.settings .row>span{min-width:0}
+.settings input:not([type=checkbox]),.settings select{padding:10px 12px}
+.settings button{padding:9px 13px}
+.settings input[type=checkbox]{flex-shrink:0}
+.settings .pill{font-size:14px}
+.settings .topbar{display:flex;justify-content:space-between;align-items:center}
+.settings .opts{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.settings .plugin{border-top:1px solid var(--line);margin-top:18px;padding-top:16px;overflow-wrap:anywhere}
+.settings input[type=range]{width:47%;accent-color:var(--acc)}
+.settings .code{font:12px monospace;overflow-wrap:anywhere;background:var(--bg);padding:10px;user-select:all;white-space:pre-wrap;display:block}
+.settings .token{width:100%;height:88px;font:12px monospace;word-break:break-all}
+.settings .back{position:sticky;bottom:0;background:var(--bg);padding:12px 0;display:flex;gap:10px;justify-content:flex-end}
+:root[data-density=compact] aside .item{padding:5px 8px}
+:root[data-density=compact] #log{gap:7px}
+:root[data-density=compact] .composer textarea{min-height:40px}
+:root[data-density=compact] .head{height:48px}
+@media(max-width:1110px){.app,.app.nofiles{grid-template-columns:228px minmax(0,1fr)}.app .files{display:none}}
+@media(max-width:800px){
+ .app,.app.nofiles{grid-template-columns:minmax(0,1fr)}
+ .menu{display:inline-flex}
+ .app.open>aside:first-child{width:min(310px,87vw);right:auto;box-shadow:0 0 0 100vw #0007}
+ .head{height:54px;padding:0 9px;gap:4px}.head strong{max-width:57vw}.head .badge{display:none}
+ .empty .composer,.composer{width:calc(100% - 24px);padding:11px;margin-bottom:12px}
+ .welcome .logo{font-size:clamp(30px,10vw,50px)}
+ main.empty .center{padding:0;justify-content:flex-end}
+ main.empty .welcome{margin:auto;padding-top:5vh}
+ main.empty .quick{order:-1;display:none}
+ .empty .center>.tonal{align-self:center;margin:0 auto 13px}
+ main.empty .center .usage{margin:0 14px 12px;padding:0 3px;background:none}
+ .center .usage .hint{display:none}.center .usage .meter{height:3px}
+ .bar{gap:4px}.bar button{font-size:12px;padding:7px}
+ #log{padding:14px}.settings{padding:14px}.settings .group{padding:14px}
+ .group .row select,.group .row input[list]{width:min(44vw,200px)}
+ .settings h1{font-size:24px}
+ .bar .model{max-width:32%}.nofiles .bar .model{max-width:69%}
+}
+@media(min-width:801px){.center .usage{display:none}}
+@media(max-height:500px){main.empty .welcome{display:none}main.empty .center{padding:0;justify-content:flex-end}}
 </style></head><body><div id="root" style="height:100%"></div>
 <script>
 'use strict';
-const VERSION='1.0 (Based on OpenCode 2.6.7)';
+const VERSION='1.2 (Based on OpenCode 2.6.7)';
 const LANGS={ru:['Русский','Russian'],en:['English','Английский'],de:['Deutsch','Немецкий'],es:['Español','Испанский'],fr:['Français','Французский'],zh:['中文','Китайский']};
 // ru, en, de, es, fr, zh
 const T={
@@ -82,11 +200,11 @@ const MODELS={helium:[['gpt-6-luna','GPT 6 Luna']],anthropic:[['claude-sonnet-5-
 
 const native=window.HeliumNative, token=location.hash.slice(1)||sessionStorage.getItem('t')||'';
 if(!native&&location.hash){sessionStorage.setItem('t',token);history.replaceState(null,'',location.pathname)}
-let S={provider:'helium',model:'gpt-6-luna',small:'',language:'ru',theme:'dark',accent:'teal',askEdit:true,askShell:true,hideIgnored:true,external:false};
+let S={fontSize:15,density:'normal',filePanel:true,mono:false,provider:'helium',model:'gpt-6-luna',small:'',language:'ru',theme:'dark',accent:'teal',askEdit:true,askShell:true,hideIgnored:true,external:false};
 let st={view:'chat',step:1,chats:[],current:null,items:[],attach:[],agent:'build',busy:false,files:[],changed:[],project:'',branch:'',hasKey:{},setup:false,error:'',draft:''};
 const t=k=>T[k][Math.max(0,Object.keys(LANGS).indexOf(S.language))];
 const h=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(k.startsWith('on'))e[k]=v;else if(k in e&&k!=='list')e[k]=v;else e.setAttribute(k,v)}e.append(...kids.flat(Infinity).filter(x=>x!=null&&x!==false));return e};
-const logo=()=>{const d=h('div',{className:'logo'});d.innerHTML='<svg viewBox="0 0 32 32"><g id="a"><path d="M16 16V2M12 4l4 4 4-4M16 16v14M12 28l4-4 4 4"/></g><use href="#a" transform="rotate(60 16 16)"/><use href="#a" transform="rotate(120 16 16)"/></svg>';d.append('helium');return d};
+const logo=()=>{const d=h('div',{className:'logo'});d.innerHTML='<svg viewBox="0 0 32 32"><g id="a"><path d="M16 16V2M12 4l4 4 4-4M16 16v14M12 28l4-4 4 4"/></g><use href="#a" transform="rotate(60 16 16)"/><use href="#a" transform="rotate(120 16 16)"/></svg>';d.append('Helium Code',h('small',{},'1.2'));return d};
 
 // ---- backends: the desktop talks to the local helium server, Android calls the API directly ----
 const pending={};let seq=0;
@@ -96,7 +214,7 @@ const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{retur
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const mobile={
   async state(){const saved=load('settings',null),keys=load('keys',{});return{settings:saved||S,setup:!saved,hasKey:Object.fromEntries(Object.keys(keys).map(k=>[k,true])),chats:load('chats',[]).map(c=>({id:c.id,title:c.title})),files:[],changed:[],project:'Android',branch:''}},
-  async save({settings,key}){store('settings',settings);if(key){store('keys',{...load('keys',{}),[settings.provider]:key})}},
+  async save({settings,key}){store('settings',settings);if(key&&settings.provider!=='helium'){store('keys',{...load('keys',{}),[settings.provider]:key})}},
   async history({id}){return(load('chats',[]).find(c=>c.id===id)||{items:[]}).items},
   async send({id,text}){
     const chats=load('chats',[]);let chat=chats.find(c=>c.id===id);
@@ -105,9 +223,9 @@ const mobile={
     const key=load('keys',{})[S.provider]||'', msgs=chat.items.map(i=>({role:i.kind==='user'?'user':'assistant',content:i.text}));
     const system='Answer in '+LANGS[S.language][0]+'.';
     const claude=S.provider==='anthropic';
-    const url={helium:'https://def-code-join.base44.app/api/v1/chat/completions',openai:'https://api.openai.com/v1/chat/completions',openrouter:'https://openrouter.ai/api/v1/chat/completions',anthropic:'https://api.anthropic.com/v1/messages'}[S.provider];
+    const url={helium:'pc:chat/completions',openai:'https://api.openai.com/v1/chat/completions',openrouter:'https://openrouter.ai/api/v1/chat/completions',anthropic:'https://api.anthropic.com/v1/messages'}[S.provider];
     if(!url)throw new Error('Ollama: desktop only');
-    const r=await post(url,claude?{'x-api-key':key,'anthropic-version':'2023-06-01'}:{authorization:'Bearer '+key},
+    const r=await post(url,S.provider==='helium'?{}:claude?{'x-api-key':key,'anthropic-version':'2023-06-01'}:{authorization:'Bearer '+key},
       claude?{model:S.model,max_tokens:8192,system,messages:msgs}:{model:S.model,messages:[{role:'system',content:system},...msgs]});
     let data;try{data=JSON.parse(r.body)}catch{throw new Error('HTTP '+r.status+' '+r.body.slice(0,200))}
     if(r.status>=400||data.error)throw new Error(data.error?.message||data.message||'HTTP '+r.status);
@@ -121,44 +239,152 @@ const desktop=new Proxy({},{get:(_,method)=>async params=>{
 const api=native?mobile:desktop;
 
 function theme(){const m=S.theme==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):S.theme;
-  Object.assign(document.documentElement.dataset,{mode:m,accent:S.accent});document.documentElement.lang=S.language;native?.bars?.(m==='light')}
+  document.documentElement.style.setProperty('--size',S.fontSize+'px');Object.assign(document.documentElement.dataset,{mode:m,accent:S.accent,density:S.density});document.documentElement.lang=S.language;native?.bars?.(m==='light')}
 async function guard(fn){try{st.error='';await fn()}catch(e){st.error=e.message;st.busy=false}render()}
-const refresh=async()=>{const d=await api.state();Object.assign(S,d.settings);Object.assign(st,{chats:d.chats,files:d.files,changed:d.changed,project:d.project,branch:d.branch,hasKey:d.hasKey,setup:d.setup});theme()};
+const refresh=async()=>{const d=await api.state();Object.assign(S,d.settings);
+ if(d.engineError)st.error=d.engineError;
+ if(native){phone={host:native.host()};}
+ else{usage=d.usage;phone=d.phone;extensions=d.plugins||[]}
+ Object.assign(st,{chats:d.chats,files:d.files,changed:d.changed,project:d.project,branch:d.branch,hasKey:d.hasKey,setup:d.setup});theme()};
 let key='';
-const save=()=>guard(async()=>{await api.save({settings:S,key});key='';await refresh()});
 
-const option=(on,title,sub,click)=>h('button',{className:'opt'+(on?' on':''),onclick:click},h('i'),h('span',{},title,sub&&h('small',{},sub)));
+
 const keyField=()=>S.provider==='ollama'?null:h('div',{},h('h3',{},t('key')),h('input',{type:'password',value:key,placeholder:st.hasKey[S.provider]?t('saved'):t('paste'),oninput:e=>key=e.target.value}));
-const setProvider=p=>{S.provider=p;S.model=MODELS[p][0][0];S.small=p==='anthropic'?'claude-haiku-5-5':''};
+const setProvider=p=>{key='';S.provider=p;S.model=MODELS[p][0][0];S.small=p==='anthropic'?'claude-haiku-5-5':''};
 function modelInput(field){const id='m-'+field;return h('span',{},h('input',{list:id,value:S[field]||S.model,onchange:e=>{S[field]=e.target.value.trim()}}),h('datalist',{id},MODELS[S.provider].map(([v,n])=>h('option',{value:v},n))))}
-function wizard(){
-  const nav=(...b)=>h('div',{className:'row'},b);
-  const go=n=>()=>{st.step=n;render()};
-  let body;
-  if(st.step===1)body=[h('h1',{},t('prov')),h('p',{className:'sub'},t('provSub')),
-    PROVIDERS.filter(p=>!native||p[0]!=='ollama').map(([id,n,d])=>option(S.provider===id,n,d,()=>{setProvider(id);render()})),keyField(),nav(h('span'),h('button',{className:'fill',onclick:go(2)},t('next')))];
-  if(st.step===2)body=[h('h1',{},t('models')),h('h3',{},t('main')),
-    MODELS[S.provider].map(([id,n])=>option(S.model===id,n,id,()=>{S.model=id;render()})),
-    ['openai','openrouter','ollama'].includes(S.provider)&&modelInput('model'),
-    S.provider==='anthropic'&&[h('h3',{},t('fast')),option(true,'Claude Haiku 5.5','claude-haiku-5-5',()=>{})],
-    nav(h('button',{onclick:go(1)},t('back')),h('button',{className:'fill',onclick:go(3)},t('next')))];
-  if(st.step===3)body=[h('h1',{},t('lang')),h('div',{className:'grid'},Object.entries(LANGS).map(([id,[n,s]])=>option(S.language===id,n,s,()=>{S.language=id;render()}))),
-    nav(h('button',{onclick:go(2)},t('back')),h('button',{className:'fill',onclick:()=>save()},t('start')))];
-  return h('div',{style:'height:100%;overflow:auto'},h('header',{className:'top'},logo(),h('div',{className:'steps'},['1','2','3'].map(n=>h('span',{className:st.step==n?'on':''},n)))),
-    h('div',{className:'wizard'},body,h('p',{className:'error'},st.error),h('p',{className:'sub'},VERSION)));
+const local=(ru,en)=>S.language==='ru'?ru:en;
+const icons={
+ menu:'M3 5h18M3 12h18M3 19h18',plus:'M12 4v16M4 12h16',chat:'M4 4h16v13H9l-5 4Z',
+ box:'M3 5h7l3 3h8v12H3Z',file:'M5 3h9l5 5v13H5ZM14 3v6h5',
+ branch:'M6 4v12m0 0a3 3 0 1 1-1 0h1C15 16 18 13 18 9m0 0a3 3 0 1 1 .1 0',
+ send:'M12 20V4m-7 7 7-7 7 7',stop:'M5 5H19V19H5Z',down:'M6 9l6 6 6-6',
+ plug:'M4 4h6a2.5 2.5 0 1 1 5 0h5v6a2.5 2.5 0 1 0 0 5v5h-6a2.5 2.5 0 1 0-5 0H4v-5a2.5 2.5 0 1 1 0-5Z',
+ sliders:'M3 6h4m4 0h10M3 17h10m4 0h4M7 3h4v6H7ZM13 14h4v6h-4Z',
+ phone:'M6 2h12v20H6ZM11 18h2',close:'M5 5l14 14M19 5 5 19',
+ paper:'M9 13l7-7c4-3 7 1 4 4L10 20c-5 5-12-2-7-7L14 2m4 7-9 9c-2 2-4-1-2-3l8-8',
+ plan:'M4 5h2m4 0h10M4 12h2m4 0h10M4 19h2m4 0h10',build:'M8 6l-6 6 6 6m8-12 6 6-6 6',
+ check:'M2 12l6 6L22 4',screen:'M3 4h18v13H3Zm9 13v4m-5 0h10'
+};
+function icon(name){
+  const n=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  n.setAttribute('class','ic');n.setAttribute('viewBox','0 0 24 24');n.setAttribute('aria-hidden','true');
+  n.innerHTML='<path d="'+icons[name]+'"/>';return n
 }
+const btn=(label,click,cls='',ic)=>h('button',{className:cls,onclick:click},ic&&icon(ic),label);
+const tool=(label,ic,click,cls='')=>h('button',{className:cls,title:label,'aria-label':label,onclick:click},icon(ic));
+let phone={},usage=null,extensions=[],source='opencode',locationInput='',linkInput='',linkIP='',secret='',offline=false;
+const fmt=n=>Number(n).toLocaleString('ru-RU');
+const locked=()=>S.provider==='helium'&&!!usage&&!usage.remaining;
+function meter(){
+  const m=h('div',{className:'usage'});
+  const info=usage, used=info?info.used+info.reserved:0;
+  const pct=info?Math.min(100,used*100/info.limit):0;
+  const next=info?.nextAt?new Date(info.nextAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'';
+  const details=info?[local('ПК ','PC ')+fmt(info.pc)+' · '+local('Телефон ','Phone ')+fmt(info.phone),
+     info.reserved?local('В работе ','Pending ')+fmt(info.reserved):'',
+     next?local('Начнёт освобождаться в ','Releases from ')+next:'',
+     info.estimated?local('Включает оценку','Includes estimates'):''].filter(Boolean).join(' · '):'';
+  m.append(h('b',{},local('Остаток · 5 ч','Left · 5 h'),h('strong',{},offline?local('Нет связи','Offline'):info?fmt(info.remaining)+' / 1M':'—')),
+    h('div',{className:'meter'},h('div',{style:'width:'+pct+'%'})),
+    h('span',{className:'hint'},details||local('Подключите ПК','Connect your PC')));
+  m.title=local('Осталось токенов. ','Tokens remaining. ')+details;return m
+}
+let reading=false;
+async function syncUsage(){
+  if(reading||document.hidden)return;
+  reading=true;
+  try {
+    if(native){
+      if(!native.host()){usage=null;return}
+      const reply=await post('pc:usage',{},{});
+      if(reply.status!==200)throw Error();
+      usage=JSON.parse(reply.body)
+    }else usage=await api.usage();
+    offline=false
+  }catch{offline=true}
+  finally{
+    reading=false;
+    document.querySelectorAll('.usage').forEach(el=>el.replaceWith(meter()));
+    const b=document.getElementById('send');
+    if(b)b.disabled=st.busy||locked();
+    const l=document.getElementById('limit');if(l)l.hidden=!locked()
+  }
+}
+setInterval(syncUsage,15000);
+document.addEventListener('visibilitychange',()=>syncUsage());
+function page(name){if(st.busy)return;st.view=name;st.error='';render();if(name==='phone')syncUsage()}
+async function closePage(){key='';secret='';linkInput='';await refresh();st.view='chat'}
+function devices(){
+  if(native)return [meter(),h('div',{className:'group'},
+    h('b',{},phone.host||local('Подключение к Helium','Connect to Helium')),
+    h('p',{className:'hint'},local('На ПК откройте «Телефон», включите доступ и вставьте сюда личный код. Устройства должны быть в одной сети.','On your PC open Phone, enable access and paste the private code here. Use the same network.')),
+    h('textarea',{className:'token',value:linkInput,placeholder:'HC12:…',oninput:e=>linkInput=e.target.value}),
+    h('div',{className:'opts'},btn(local('Подключить','Connect'),()=>guard(async()=>{
+      if(!linkInput.trim()||!native.pair(linkInput))throw Error(local('Проверьте код','Check the code'));
+      linkInput='';usage=null;phone.host=native.host();await syncUsage();
+      if(offline)throw Error(local('Код сохранён. ПК недоступен.','Code saved. PC offline.'))
+    }),'fill'),phone.host&&btn(local('Отключить','Disconnect'),()=>{native.pair('');phone.host='';usage=null;offline=false;render()},'out')))];
+  const ips=phone.addresses||[];
+  return [meter(),h('div',{className:'group'},
+    h('h3',{},local('Связать с Android','Pair Android')),
+    h('p',{className:'hint'},local('Для GPT 6 Luna нужен сохранённый ключ Helium на ПК. Выберите адрес в вашей сети. Оставьте приложение открытым.','Save your Helium key on this PC. Select a LAN address. Keep the desktop app running.')),
+    h('select',{onchange:e=>{linkIP=e.target.value;secret='';render()}},ips.map(ip=>h('option',{value:ip,selected:ip===(linkIP||phone.host||ips[0])},ip==='127.0.0.1'?'USB · adb reverse':ip))),
+    (linkIP||phone.host||ips[0])==='127.0.0.1'&&h('code',{className:'code'},'adb reverse tcp:47821 tcp:47821'),
+    h('div',{className:'opts'},btn(phone.host?local('Показать код','Show code'):local('Включить доступ','Enable access'),()=>guard(async()=>{
+      phone=await api.phone({action:'start',ip:linkIP||phone.host||ips[0]});secret=phone.code;delete phone.code
+    }),'fill'),btn(local('Отозвать код','Revoke code'),()=>guard(async()=>{phone=await api.phone({action:'revoke'});secret=''}),'out')),
+    secret&&[h('p',{className:'hint'},local('Личный код даёт доступ к вашей квоте. Передайте его только своему телефону.','This private code grants access to your quota. Share only with your phone.')),
+      h('textarea',{className:'token',readOnly:true,value:secret,onclick:e=>e.target.select()}),
+      btn(local('Копировать','Copy'),e=>{const b=e.currentTarget;navigator.clipboard.writeText(secret).then(()=>b.textContent='✓').catch(()=>document.querySelector('.token').select())},'tonal')])];
+}
+function pluginPage(){
+  const act=(action,id)=>guard(async()=>{
+    extensions=await api.plugins({action,id,source,path:locationInput});locationInput=''
+  });
+  return [h('div',{className:'group'},
+    h('h3',{},local('Импорт из локальной папки','Import a local plugin')),
+    h('div',{className:'opts'},[['opencode','OpenCode'],['codex','Codex'],['claude','Claude Code']].map(([v,n])=>btn(n,()=>{source=v;render()},v===source?'tonal':'out'))),
+    h('p',{className:'hint'},source==='opencode'?local('Пакет OpenCode или отдельный файл .js / .ts.','OpenCode package or .js / .ts file.'):local('Папка плагина с навыками или Markdown-командами. Хуки, MCP и приложения пропускаются.','Plugin root with skills or Markdown commands. Hooks, MCP and apps are skipped.')),
+    h('input',{value:locationInput,placeholder:source==='opencode'?'~/.config/opencode/plugins':'~/plugins/my-plugin',oninput:e=>locationInput=e.target.value}),
+    h('div',{className:'opts'},btn(local('Импортировать','Import'),()=>act('import'),'fill','plus'))),
+    h('p',{className:'hint'},local('Используются оригиналы файлов. Включайте только проверенные плагины. Код выполняется с вашими правами.','Files stay in place. Enable trusted plugins only. Code runs with your permissions.')),
+    extensions.map(p=>h('div',{className:'group plugin'},h('strong',{},p.id),
+      h('div',{className:'hint'},p.path),p.error?h('span',{className:'error'},p.error):h('div',{className:'hint'},
+      'JS/TS · '+p.scripts+'   Skills · '+p.skills+'   Commands · '+p.commands.length,
+      p.commands.length?h('div',{},p.commands.map(n=>'/'+p.id+'-'+n).join(' · ')):null, p.skipped?.length?' · '+local('Пропущено ','Skipped ')+p.skipped.join(', '):''),
+      h('div',{className:'opts'},btn(p.enabled?local('Отключить','Disable'):local('Включить','Enable'),()=>{
+        if(p.enabled||confirm(local('Вы доверяете содержимому этой папки?','Trust the contents of this folder?')))act(p.enabled?'disable':'enable',p.id)
+      },p.enabled?'out':'tonal'),btn(local('Убрать','Remove'),()=>act('remove',p.id),'out'))))];
+}
+const devicesTitle=()=>native?local('Связь с ПК','PC link'):local('Телефон','Phone');
+const pluginsTitle=()=>local('Плагины','Plugins');
 function settings(){
-  const pills=(field,list)=>h('div',{},list.map(v=>h('button',{className:'pill'+(S[field]===v?' on':''),onclick:()=>{S[field]=v;theme();render()}},t(v))));
+  const pills=(field,list)=>h('div',{},list.map(v=>btn(t(v),()=>{S[field]=v;theme();render()},'pill'+(S[field]===v?' on':''))));
   const select=(value,list,on)=>h('select',{onchange:e=>{on(e.target.value);render()}},list.map(([v,n])=>h('option',{value:v,selected:v===value},n)));
   const row=(label,el)=>h('label',{className:'row'},label,el);
-  return h('div',{style:'height:100%;overflow:auto'},h('div',{className:'settings'},logo(),h('h1',{},t('settings')),
-    h('div',{className:'group'},h('h3',{},t('theme')),pills('theme',['dark','light','system']),h('h3',{},t('accent')),pills('accent',['teal','blue','violet'])),
-    h('div',{className:'group'},row('Provider',select(S.provider,PROVIDERS.filter(p=>!native||p[0]!=='ollama').map(p=>[p[0],p[1]]),v=>setProvider(v))),
-      row(t('main'),modelInput('model')),S.provider!=='helium'&&!native&&row(t('fast'),modelInput('small')),keyField()),
-    h('div',{className:'group'},row(t('lang'),select(S.language,Object.entries(LANGS).map(([k,v])=>[k,v[0]]),v=>S.language=v))),
-    !native&&h('div',{className:'group'},h('h3',{},t('perms')),['askEdit','askShell','hideIgnored','external'].map(k=>row(t(k),h('input',{type:'checkbox',checked:S[k],onchange:e=>S[k]=e.target.checked})))),
-    h('p',{className:'sub'},'helium '+VERSION),h('p',{className:'error'},st.error),
-    h('button',{className:'fill',onclick:()=>guard(async()=>{await api.save({settings:S,key});key='';await refresh();st.view='chat'})},t('done'))));
+  const toggle=(label,k)=>row(label,h('input',{type:'checkbox',checked:!!S[k],onchange:e=>{S[k]=e.target.checked;theme()}}));
+  const prefs=st.view==='settings';
+  const savePrefs=()=>guard(async()=>{await api.save({settings:S,key});key='';await refresh();st.view='chat';syncUsage()});
+  return h('div',{style:'height:100%;overflow:auto'},h('div',{className:'settings'},
+    h('div',{className:'topbar'},logo(),tool(t('back'),'close',()=>guard(closePage))),
+    h('h1',{},prefs?t('settings'):st.view==='phone'?devicesTitle():pluginsTitle()),
+    prefs?[
+    h('div',{className:'group'},row(local('Провайдер','Provider'),select(S.provider,PROVIDERS.filter(p=>!native||p[0]!=='ollama').map(p=>[p[0],p[1]]),v=>setProvider(v))),
+      row(t('main'),S.provider==='helium'?h('span',{},'GPT 6 Luna'):modelInput('model')),S.provider!=='helium'&&!native&&row(t('fast'),modelInput('small')),
+      native&&S.provider==='helium'?h('p',{className:'hint'},phone.host||local('После сохранения откройте «Связь с ПК».','After saving, open PC link.')):keyField()),
+    h('div',{className:'group'},h('h3',{},t('theme')),pills('theme',['dark','light','system']),h('h3',{},t('accent')),pills('accent',['teal','blue','violet']),
+      row(local('Размер текста','Text size')+' · '+S.fontSize+' px',h('input',{type:'range',min:12,max:22,value:S.fontSize,oninput:e=>{S.fontSize=+e.target.value;theme();e.target.parentElement.firstChild.textContent=local('Размер текста','Text size')+' · '+S.fontSize+' px'}})),
+      row(local('Плотность','Density'),select(S.density,[['normal',local('Обычная','Normal')],['compact',local('Компактная','Compact')]],v=>{S.density=v;theme()})),
+      toggle(local('Моноширинный шрифт','Monospace'), 'mono'),!native&&toggle(t('files'),'filePanel'),
+      row(t('lang'),select(S.language,Object.entries(LANGS).map(([k,v])=>[k,v[0]]),v=>S.language=v))),
+    !native&&h('div',{className:'group'},h('h3',{},'Git · Co-authored-by'),
+      toggle(local('Подпись агента','Agent credit'),'coAuthor'),
+      h('p',{className:'hint'},local('Для привязки к профилю GitHub укажите подтверждённый noreply-адрес бота.','For a GitHub profile use the bot’s verified noreply address.')),
+      h('input',{type:'email',value:S.coEmail,oninput:e=>S.coEmail=e.target.value.trim()})),
+    !native&&h('div',{className:'group'},h('h3',{},t('perms')),['askEdit','askShell','hideIgnored','external'].map(k=>toggle(t(k),k))),
+    h('p',{className:'hint'},'Helium Code '+VERSION)]:st.view==='phone'?devices():pluginPage(),
+    h('p',{className:'error'},st.error),
+    h('div',{className:'back'},btn(t('back'),()=>guard(closePage),'out'),prefs&&btn(t('done'),savePrefs,'fill','check'))));
 }
 const diffView=text=>h('pre',{className:'diff'},text.split('\n').filter(l=>!/^(diff|index|---|\+\+\+|new file|deleted file) /.test(l)).map(l=>h('div',{className:l[0]==='+'?'p':l[0]==='-'?'m':''},l||' ')));
 function item(i){
@@ -169,38 +395,61 @@ function item(i){
   if(i.kind==='ask'){const answer=decision=>guard(async()=>{await api.permission({id:i.session,requestID:i.id,decision});st.items=st.items.filter(x=>x!==i)});
     return h('div',{className:'ask'},h('span',{},i.action+': ',h('code',{},i.resources.join(', '))),h('button',{className:'out',onclick:()=>answer('reject')},t('deny')),h('button',{className:'fill',onclick:()=>answer('once')},t('allow')))}
 }
-const open=id=>guard(async()=>{st.current=id;st.view='chat';st.items=id?await api.history({id}):[];st.busy=false;document.querySelector('.app')?.classList.remove('open')});
+const open=id=>!st.busy&&guard(async()=>{st.current=id;st.view='chat';st.items=id?await api.history({id}):[];st.busy=false;document.querySelector('.app')?.classList.remove('open')});
 function send(){
-  const text=st.draft.trim();if(!text||st.busy)return;
+  const text=st.draft.trim();if(!text||st.busy||locked())return;
+  if(native&&S.provider==='helium'&&!phone.host){page('phone');return}
+  if(!(native&&S.provider==='helium')&&S.provider!=='ollama'&&!st.hasKey[S.provider]){page('settings');return}
   const files=st.attach.slice();st.draft='';st.attach=[];st.busy=true;
   st.items.push({kind:'user',text,files:files.map(f=>f.name)});render();
-  guard(async()=>{const r=await api.send({id:st.current,text,files,agent:st.agent});st.current=r.id;if(native)await refresh()});
+  guard(async()=>{const r=await api.send({id:st.current,text,files,agent:st.agent});st.current=r.id;if(native)await refresh()}).finally(syncUsage);
 }
 function attach(list){for(const f of list){if(f.size>5e6){st.error=f.name+': > 5 MB';continue}const r=new FileReader();r.onload=()=>{st.attach.push({name:f.name,uri:r.result});render()};r.readAsDataURL(f)}}
 function chat(){
-  const current=st.chats.find(c=>c.id===st.current);
-  const picker=h('input',{type:'file',multiple:true,hidden:true,onchange:e=>attach(e.target.files)});
-  const input=h('textarea',{rows:2,value:st.draft,placeholder:t('task'),oninput:e=>st.draft=e.target.value,
-    onkeydown:e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}}});
-  const app=h('div',{className:'app'+(native?' nofiles':'')},
-    h('aside',{},logo(),h('button',{className:'new',onclick:()=>open(null)},t('newchat')),
-      st.chats.map(c=>h('button',{className:'item'+(c.id===st.current?' on':''),onclick:()=>open(c.id)},c.title)),
-      h('button',{className:'item',style:'margin-top:auto',onclick:()=>{st.view='settings';render()}},t('settings'))),
-    h('main',{ondragover:e=>e.preventDefault(),ondrop:e=>{e.preventDefault();if(!native)attach(e.dataTransfer.files)}},
-      h('div',{className:'head'},h('button',{className:'menu',ariaLabel:'menu',onclick:()=>app.classList.toggle('open')},'☰'),
-        h('div',{},h('b',{},current?.title||'helium'),h('small',{},st.project+(st.branch?', '+st.branch:'')))),
-      h('div',{id:'log'},st.items.map(item),st.busy&&h('div',{className:'sub'},'…'),st.error&&h('div',{className:'error'},st.error)),
-      h('div',{className:'composer'},h('div',{className:'chips'},st.attach.map((f,n)=>h('button',{onclick:()=>{st.attach.splice(n,1);render()}},f.name+'  ×'))),input,
-        h('div',{className:'bar'},!native&&[picker,h('button',{className:'tonal',onclick:()=>picker.click()},t('file')),
-            ['plan','build'].map(a=>h('button',{className:st.agent===a?'fill':'out',onclick:()=>{st.agent=a;render()}},t(a)))],
-          h('button',{onclick:()=>{st.view='settings';render()}},(MODELS[S.provider].find(m=>m[0]===S.model)||[0,S.model])[1]),
-          st.busy&&!native?h('button',{className:'fill end',onclick:()=>guard(()=>api.stop({id:st.current}))},t('stop')):h('button',{className:'fill end',disabled:st.busy,onclick:send},t('send'))))),
-    !native&&h('aside',{className:'files'},h('h3',{},t('files')),st.files.map(f=>h('button',{className:'item',title:f,onclick:()=>{st.draft+='@'+f+' ';render()}},f,st.changed.includes(f)&&h('em',{},t('changed'))))));
-  return app;
+ const current=st.chats.find(c=>c.id===st.current),empty=!st.items.length&&!st.busy;
+ const picker=h('input',{type:'file',multiple:true,hidden:true,onchange:e=>attach(e.target.files)});
+ const input=h('textarea',{rows:2,value:st.draft,placeholder:native?local('Спросите о коде…','Ask about code…'):t('task'),
+   oninput:e=>{st.draft=e.target.value;e.target.style.height='auto';e.target.style.height=e.target.scrollHeight+'px'},
+   onkeydown:e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!native){e.preventDefault();send()}}});
+ const label=(MODELS[S.provider].find(m=>m[0]===S.model)||[0,S.model])[1];
+ const side=h('aside',{},logo(),btn(t('newchat').replace(/^\+ /,''),()=>open(null),'new','plus'),
+    h('div',{className:'cap'},local('Сессии','Sessions')),
+    h('div',{className:'history'},!st.chats.length&&h('div',{className:'hint'},local('Здесь появятся ваши чаты','Your chats will appear here')),
+       st.chats.map(c=>btn(h('span',{},c.title),()=>open(c.id),'item'+(c.id===st.current?' on':''),'chat'))),
+    meter(),!native&&btn(pluginsTitle(),()=>page('plugins'),'item','plug'),btn(devicesTitle(),()=>page('phone'),'item',native?'screen':'phone'),btn(t('settings'),()=>page('settings'),'item','sliders'));
+ const composer=h('div',{className:'composer'},h('div',{className:'chips'},st.attach.map((f,n)=>btn(f.name+' ×',()=>{st.attach.splice(n,1);render()}))),input,
+    h('div',{className:'bar'},!native&&[picker,tool(t('file'),'paper',()=>picker.click(),'out'),
+      ['plan','build'].map(a=>btn(t(a),()=>{st.agent=a;render()},st.agent===a?'tonal':'',a))],
+      h('button',{className:'model',onclick:()=>page('settings'),title:label},h('span',{},label),icon('down')),
+      st.busy&&!native?tool(t('stop'),'stop',()=>guard(()=>api.stop({id:st.current})),'fill end'):
+      h('button',{id:'send',title:t('send'),'aria-label':t('send'),className:'fill end',disabled:st.busy||locked(),onclick:send},icon('send'))),
+    h('span',{id:'limit',className:'error',hidden:!locked()},local('Лимит Helium исчерпан.','Helium limit reached.')));
+ const app=h('div',{className:'app'+(native||!S.filePanel?' nofiles':'')+(S.mono?' monoMode':'')},side,
+   h('main',{className:empty?'empty':'',ondragover:e=>e.preventDefault(),ondrop:e=>{e.preventDefault();if(!native)attach(e.dataTransfer.files)}},
+      h('div',{className:'head'},tool('Menu','menu',()=>app.classList.toggle('open'),'menu'),!native&&icon('box'),
+       h('strong',{title:st.project},current?.title||(native?'Helium Code':st.project.split(/[\\/]/).filter(Boolean).pop()||'Helium Code')),
+       st.branch&&h('span',{className:'badge'},icon('branch'),st.branch),
+       tool(devicesTitle(),native?'screen':'phone',()=>page('phone'),'right'),tool(t('settings'),'sliders',()=>page('settings'))),
+      h('div',{id:'log'},st.items.map(item),st.busy&&h('div',{className:'hint'},'Helium …'),!empty&&st.error&&h('div',{className:'error'},st.error)),
+      h('div',{className:'center'},empty&&h('div',{className:'welcome'},logo(),h('div',{className:'hint'},'1.2  /  OpenCode 2.6.7')),
+        empty&&st.error&&h('div',{className:'error'},st.error),empty&&meter(),
+        empty&&native&&S.provider==='helium'&&!phone.host&&btn(local('Подключить ПК','Connect PC'),()=>page('phone'),'tonal','screen'),
+        empty&&!native&&S.provider!=='ollama'&&!st.hasKey[S.provider]&&btn(local('Настроить модель','Configure model'),()=>page('settings'),'','sliders'),
+        composer,empty&&!native&&h('div',{className:'quick'},
+          btn(local('План работы','Make a plan'),()=>{st.agent='plan';st.draft=local('Составь план для ','Plan ');render();document.querySelector('.composer textarea').focus()},'','plan'),
+          btn(pluginsTitle(),()=>page('plugins'),'','plug'),
+          btn(local('Добавить файл','Attach file'),()=>picker.click(),'','paper')))),
+   !native&&S.filePanel&&h('aside',{className:'files'},h('strong',{},icon('box'),t('files')),
+     h('input',{className:'search',placeholder:local('Найти файл…','Find files…'),oninput:e=>{
+       app.querySelectorAll('.files .item').forEach(el=>el.style.display=el.title.toLowerCase().includes(e.target.value.toLowerCase())?'':'none')}}),
+     h('div',{className:'history'},!st.files.length&&h('p',{className:'hint'},local('Папка пуста','Empty folder')),st.files.map(f=>h('button',{className:'item',title:f,onclick:()=>{st.draft+='@'+f+' ';render()}},icon('file'),h('span',{className:'fileLabel'},f),st.changed.includes(f)&&h('em',{},t('changed'))))),
+     h('p',{className:'hint'},local('Нажмите на файл, чтобы добавить его в запрос.','Select a file to add it to your prompt.'))));
+ app.onclick=e=>{if(!e.target.closest('aside,.menu'))app.classList.remove('open')};
+ return app
 }
 function render(){
   const root=document.getElementById('root'),old=document.getElementById('log'),top=old?.scrollTop,bottom=!old||old.scrollHeight-old.scrollTop-old.clientHeight<80,typing=document.activeElement?.tagName==='TEXTAREA';
-  root.replaceChildren(st.setup?wizard():st.view==='settings'?settings():chat());
+  root.replaceChildren(st.view==='chat'?chat():settings());
   const log=document.getElementById('log');if(log)log.scrollTop=bottom?log.scrollHeight:top;
   if(typing){const a=root.querySelector('textarea');if(a){a.focus();a.setSelectionRange(a.value.length,a.value.length)}}
 }
@@ -208,13 +457,13 @@ function onEvent(e){
   if(e.type==='title'){const c=st.chats.find(c=>c.id===e.id);if(c)c.title=e.title;else st.chats.unshift({id:e.id,title:e.title})}
   else if(e.type==='session'){st.current=e.id;st.chats.unshift({id:e.id,title:e.title})}
   else if(e.id!==st.current)return;
-  else if(e.type==='delta'){const last=st.items.at(-1);if(last?.kind==='bot'&&last.key===e.key)last.text+=e.text;else st.items.push({kind:'bot',key:e.key,text:e.text})}
+  else if(e.type==='delta'){const last=st.items[st.items.length-1];if(last?.kind==='bot'&&last.key===e.key)last.text+=e.text;else st.items.push({kind:'bot',key:e.key,text:e.text})}
   else if(e.type==='tool')st.items.push({kind:'tool',name:e.name,detail:e.detail},...(e.patch?[{kind:'diff',text:e.patch}]:[]));
   else if(e.type==='ask')st.items.push({kind:'ask',session:e.id,id:e.requestID,action:e.action,resources:e.resources});
-  else if(e.type==='done'){st.busy=false;if(e.error)st.error=e.error;if(e.diff)st.items.push({kind:'diff',text:e.diff});st.changed=e.changed||st.changed;st.files=e.files||st.files}
+  else if(e.type==='done'){syncUsage();st.busy=false;if(e.error)st.error=e.error;if(e.diff)st.items.push({kind:'diff',text:e.diff});st.changed=e.changed||st.changed;st.files=e.files||st.files}
   render();
 }
 addEventListener('helium',e=>onEvent(e.detail));
 if(!native)new EventSource('/events?token='+encodeURIComponent(token)).onmessage=m=>onEvent(JSON.parse(m.data));
-guard(refresh);
+guard(refresh).then(syncUsage);
 </script></body></html>

@@ -9,10 +9,22 @@ import { migrate } from "./migrate.ts";
 import { startProxy } from "./proxy.ts";
 import { Pipeline, type Step } from "./schema.ts";
 
+import { commit, credit } from "./credit.ts";
+import { phoneLink } from "./link.ts";
+import { changePlugin, importPlugin, plugins } from "./plugins.ts";
+import { Quota } from "./quota.ts";
+
 const USAGE = `helium ${VERSION}
 helium                                   terminal chat, GPT 6 Luna by default
 helium gui [project]                     desktop window
 helium auth set <provider>               read a key from stdin
+helium usage                             PC + phone quota
+helium link [IPv4]                       share Helium with your phone while running
+helium credit                            print co-author trailer
+helium commit -m "message"               commit staged files with Helium credit
+helium plugins list
+helium plugins import opencode|codex|claude <path>
+helium plugins enable|disable|remove <id>
 helium migrate [--dry-run] [--force]     import 0.3.x settings
 helium duet run <pipeline.json> <task> [--json]
 helium duet resume <run> <from-step> [--json]
@@ -27,6 +39,30 @@ async function main(argv: string[]): Promise<number> {
   if (flags.has("--version")) return console.log(`helium ${VERSION}`), 0;
   if (command === "gui") return gui(sub ?? process.cwd(), !flags.has("--no-open"));
 
+  if (command === "credit") return console.log(credit(loadConfig().coEmail)), 0;
+  if (command === "commit" && sub === "-m") {
+    console.log(commit(rest.join(" "), loadConfig().coEmail));
+    return 0;
+  }
+  if (command === "plugins") {
+    if (sub === "import") console.log(importPlugin(rest[0]!, rest[1]!));
+    else if (sub && sub !== "list") changePlugin(rest[0]!, sub);
+    console.log(JSON.stringify(plugins(), null, 2));
+    return 0;
+  }
+  if (command === "usage" || command === "link") {
+    const quota = new Quota();
+    const link = phoneLink(quota);
+    try {
+      if (command === "usage") console.log(JSON.stringify(quota.status(), null, 2));
+      else {
+        const code = link.start(sub);
+        console.log("Secret phone code. Keep private. Ctrl+C to stop.\n" + code);
+        await new Promise<void>(resolve => { process.once("SIGINT", resolve); process.once("SIGTERM", resolve); });
+      }
+    } finally { link.stop(); quota.close(); }
+    return 0;
+  }
   if (!command) {
     process.env.HELIUM_PROXY_URL = startProxy().url;
     const env = scopedEnv({ adapter: "helium", passEnv: [] } as unknown as Step, engineEnv(loadConfig()));

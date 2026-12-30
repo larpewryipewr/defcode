@@ -1,6 +1,16 @@
-# Helium 1.0
+# Helium Code 1.2
 
 Инструмент для программирования с ИИ: чат в терминале и GUI, построенный на движке OpenCode 2.6.7.
+
+[Подключение Android, лимит, плагины и Git](docs/release-1.2.md)
+
+## Новое в 1.2
+
+- Единый лимит GPT 6 Luna для текущего профиля ПК и подключённых телефонов — 1 млн токенов за последние 5 часов. Проверка через `helium usage`. Остальные провайдеры учитываются отдельно.
+- На ПК откройте «Телефон» и включите доступ. В приложении Android вставьте личный код в «Связь с ПК». Для Helium держите ПК включённым. Нужен OpenSSL на ПК.
+- В GUI можно менять шрифт, размер текста, плотность и панель файлов. Добавлены поиск по файлам и менеджер локальных плагинов.
+- Доступен импорт серверных плагинов OpenCode и совместимых навыков и команд Codex и Claude Code. Хуки и MCP не запускаются автоматически.
+- Команда `helium commit -m "Описание"` добавляет подпись Helium Code к коммиту из подготовленных изменений. Для ссылки на аккаунт GitHub укажите его noreply-адрес в настройках.
 
 ## Возможности
 
@@ -13,21 +23,21 @@
 
 ## Установка
 
-Скачайте архив для своей системы и распакуйте:
+Для сборки из Git доступны команды ниже. Имена файлов, создаваемых процессом выпуска на GitHub, приведены в таблице.
 
 | Система | Файл |
 |---|---|
-| Linux | `helium-1.0-linux-x64.tar.gz` |
-| Windows | `helium-1.0-windows-x64.zip` |
-| macOS (Intel) | `helium-1.0-darwin-x64.tar.gz` |
-| macOS (Apple Silicon) | `helium-1.0-darwin-arm64.tar.gz` |
-| Android | `helium-1.0-android.apk` |
+| Linux | `helium-1.2-linux-x64.tar.gz` |
+| Windows | `helium-1.2-windows-x64.zip` |
+| macOS (Intel) | `helium-1.2-darwin-x64.tar.gz` |
+| macOS (Apple Silicon) | `helium-1.2-darwin-arm64.tar.gz` |
+| Android | `helium-1.2-android.apk` |
 
 Пример для Linux:
 
 ```bash
-tar xzf helium-1.0-linux-x64.tar.gz
-cd helium-1.0-linux-x64
+tar xzf helium-1.2-linux-x64.tar.gz
+cd helium-1.2-linux-x64
 ./helium
 ```
 

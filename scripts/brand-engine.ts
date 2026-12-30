@@ -2,7 +2,7 @@
 // so a different engine version fails the build instead of shipping half-renamed.
 const root = Bun.argv[2];
 if (!root) throw new Error("usage: bun scripts/brand-engine.ts <opencode checkout>");
-const VERSION = "1.0 (Based on OpenCode 2.6.7)";
+const VERSION = "1.2 (Based on OpenCode 2.6.7)";
 
 async function edit(file: string, from: string | RegExp, to: string) {
   const path = `${root}/packages/tui/src/${file}`;

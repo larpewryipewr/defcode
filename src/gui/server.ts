@@ -13,6 +13,9 @@ import { configDir } from "../paths.ts";
 import { startProxy } from "../proxy.ts";
 import type { Step } from "../schema.ts";
 
+import { phoneLink } from "../link.ts";
+import { changePlugin, expandCommand, importPlugin, plugins } from "../plugins.ts";
+
 const uiProvider = (p: string) => (p === "local" ? "ollama" : p);
 
 export async function gui(project: string, openWindow: boolean): Promise<number> {
@@ -20,6 +23,7 @@ export async function gui(project: string, openWindow: boolean): Promise<number>
   const token = randomBytes(24).toString("hex");
   const proxy = startProxy();
   process.env.HELIUM_PROXY_URL = proxy.url;
+  const link = phoneLink(proxy.quota);
 
   let engine: { child: ReturnType<typeof Bun.spawn>; client: ReturnType<typeof OpenCode.make>; abort: AbortController } | undefined;
   const listeners = new Set<(event: object) => void>();
@@ -105,15 +109,34 @@ export async function gui(project: string, openWindow: boolean): Promise<number>
   }
 
   const methods: Record<string, (params: any) => Promise<unknown>> = {
+    async usage() { return proxy.quota.status(); },
+    async phone({ action, ip }) {
+      if (action === "revoke") link.revoke();
+      const code = action === "start" ? link.start(ip) : undefined;
+      return { ...link.status(), code };
+    },
+    async plugins({ action, source, path, id }) {
+      if (action === "import") importPlugin(source, path);
+      else if (action) {
+        changePlugin(id, action);
+        await startEngine();
+      }
+      return plugins();
+    },
     async state() {
       const config = loadConfig();
       const [provider, ...model] = config.model.split("/");
       const keys = providerKeys();
       let branch = "";
       try { branch = execFileSync("git", ["branch", "--show-current"], { cwd: root, stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { /* not a repository */ }
-      if (!engine) await startEngine();
-      const sessions: any = await engine!.client.session.list();
+      let sessions: any = { data: [] };
+      let engineError = "";
+      try {
+        if (!engine) await startEngine();
+        sessions = await engine!.client.session.list();
+      } catch (e) { engineError = (e as Error).message; }
       return {
+        engineError, usage: proxy.quota.status(), phone: link.status(), plugins: plugins(),
         settings: { ...config, provider: uiProvider(provider!), model: model.join("/"), small: config.small?.split("/").slice(1).join("/") ?? "" },
         setup: !existsSync(join(configDir(), "helium.json")),
         hasKey: Object.fromEntries(Object.entries(KEY_ENV).filter(([, name]) => keys[name]).map(([p]) => [p, true])),
@@ -145,6 +168,8 @@ export async function gui(project: string, openWindow: boolean): Promise<number>
     async send({ id, text, files, agent }) {
       const config = loadConfig();
       const [providerID, ...model] = config.model.split("/");
+      if (providerID === "helium" && !proxy.quota.status().remaining)
+        throw new Error("Helium · 1 000 000 / 5 ч. Лимит исчерпан.");
       const chosen = { providerID: providerID!, id: model.join("/") };
       if (!engine) await startEngine();
       const client = engine!.client;
@@ -155,7 +180,7 @@ export async function gui(project: string, openWindow: boolean): Promise<number>
       } else await client.session.switchModel({ sessionID: id, model: chosen });
       await client.session.switchAgent({ sessionID: id, agent: agent === "plan" ? "plan" : "build" });
       snapshots.set(id, snap(id + "-before"));
-      await client.session.prompt({ sessionID: id, text, files: attachments(files, text) });
+      await client.session.prompt({ sessionID: id, text: expandCommand(text), files: attachments(files, text) });
       return { id };
     },
     async permission({ id, requestID, decision }) {
@@ -208,7 +233,8 @@ export async function gui(project: string, openWindow: boolean): Promise<number>
   await new Promise<void>((done) => { process.once("SIGINT", done); process.once("SIGTERM", done); });
   stopEngine();
   server.stop(true);
-  proxy.stop();
+  link.stop();
+  await proxy.stop();
   return 0;
 }
 

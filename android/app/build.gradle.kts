@@ -9,8 +9,8 @@ android {
         applicationId = "org.defgroup.helium"
         minSdk = 26
         targetSdk = 35
-        versionCode = 100
-        versionName = "1.0 (Based on OpenCode 2.6.7)"
+        versionCode = 120
+        versionName = "1.2 (Based on OpenCode 2.6.7)"
     }
     // The same page as the desktop GUI.
     sourceSets["main"].assets.srcDir("../../ui")

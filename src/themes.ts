@@ -1,3 +1,4 @@
+import { credit } from "./credit.ts";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { HeliumConfig } from "./config.ts";
@@ -42,5 +43,6 @@ export function writeEngineFiles(directory: string, config: HeliumConfig): void 
   let current: Record<string, unknown> = {};
   try { if (existsSync(path)) current = JSON.parse(readFileSync(path, "utf8")); } catch { /* rewritten below */ }
   writeFileSync(path, JSON.stringify({ ...current, theme: { name: `helium-${config.accent}`, mode: config.theme } }, null, 2));
-  writeFileSync(join(directory, "AGENTS.md"), `You are Helium Code. Always answer in ${LANGUAGE[config.language]}.\n`);
+  const attribution = config.coAuthor ? "When the user asks you to create a Git commit, append this trailer once after a blank line: " + credit(config.coEmail) : "";
+  writeFileSync(join(directory, "AGENTS.md"), `You are Helium Code. Always answer in ${LANGUAGE[config.language]}.\n${attribution}\n`);
 }

@@ -54,22 +54,29 @@ class MainActivity : Activity() {
     }
 
     private inner class Bridge {
+        private val phone = Phone(this@MainActivity)
+        @JavascriptInterface fun pair(code: String) = phone.pair(code)
+        @JavascriptInterface fun host() = phone.host()
         /** HTTP from native code, so the page needs no CORS and no network access of its own. */
         @JavascriptInterface
         fun post(id: String, url: String, headers: String, body: String) {
             thread {
                 var status = 0
                 val text = try {
-                    require(url.startsWith("https://")) { "HTTPS only" }
-                    val connection = URL(url).openConnection() as HttpURLConnection
+                    val pc = url.startsWith("pc:")
+                    val connection = if (pc) phone.open(url.removePrefix("pc:")) else {
+                        require(url in listOf("https://api.openai.com/v1/chat/completions",
+                            "https://openrouter.ai/api/v1/chat/completions", "https://api.anthropic.com/v1/messages"))
+                        URL(url).openConnection() as HttpURLConnection
+                    }
                     connection.requestMethod = "POST"
                     connection.instanceFollowRedirects = false
-                    connection.connectTimeout = 30_000
-                    connection.readTimeout = 600_000
+                    connection.connectTimeout = if (pc) 6_000 else 30_000
+                    connection.readTimeout = if (url == "pc:usage") 8_000 else 600_000
                     connection.doOutput = true
                     connection.setRequestProperty("content-type", "application/json")
                     val extra = JSONObject(headers)
-                    extra.keys().forEach { connection.setRequestProperty(it, extra.getString(it)) }
+                    if (!pc) extra.keys().forEach { connection.setRequestProperty(it, extra.getString(it)) }
                     connection.outputStream.use { it.write(body.toByteArray()) }
                     status = connection.responseCode
                     val stream = if (status < 400) connection.inputStream else connection.errorStream

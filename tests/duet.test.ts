@@ -90,7 +90,7 @@ test("the proxy removes stream_options and streams the full reply back", async (
   const reply = await fetch(`${proxy.url}/chat/completions`, { method: "POST", body: JSON.stringify({ model: "gpt-6-luna", stream: true, stream_options: { include_usage: true } }) });
   const text = await reply.text();
   proxy.stop(); backend.stop(true);
-  expect(seen).toEqual({ model: "gpt-6-luna" });
+  expect(seen).toEqual({ model: "gpt-6-luna", max_tokens: 8192 });
   expect(text).toContain('"content":"hi"');
   expect(text.trim().endsWith("[DONE]")).toBe(true);
 });

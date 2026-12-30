@@ -1,14 +1,8 @@
-# Security(important!)
+# Helium Code 1.2
 
-- Do not commit provider API keys, passwords, private files or local configuration.
-- Set OPENAI_API_KEY or ANTHROPIC_API_KEY through the operating system environment.
-- DefCode reads only paths explicitly attached by the user. Attached content is sent to the configured model provider.
-- Generated source files are written to the output directory and are never executed by DefCode.
-- Plugins are arbitrary Python code running with the current user's permissions. They are not sandboxed. Review plugin source before enabling.
-- Report security issues privately to the repository maintainer rather than including secrets in a public issue.
-
-## DefCode Free AI
-
-Provision unique gateway invitations and revoke compromised credentials. Keep the upstream API key in the server's secret manager. The desktop credential store and Android Keystore hold only credentials for the endpoints configured by each user. The gateway database holds counters and account identifiers. Disable request-body and Authorization header logging.
-
-Enabled local notes, DEFCODE.md and attachments are included in API requests. Treat them as project data and review them before connecting a remote provider. Legacy executable plugins run with the app user's permissions. Only run code you trust.
+- Never commit keys, pairing codes, private certificates or runtime databases. Use your own provider accounts. Desktop keys in auth.json are protected by filesystem permissions, not encrypted. Android stores the PC pairing secret using Android Keystore. Other Android provider keys remain in WebView app storage.
+- The GUI and its OpenCode service run locally. Keep the GUI link private. Review file and shell permissions and the context a provider receives. Separate Duet directories do not sandbox code.
+- Android can use the built-in provider only via an explicitly enabled PC link. The PC listens on the selected IPv4 address and TCP port 47821 with HTTPS. Use a trusted LAN or USB. Never expose it to the internet. Pair only with codes from your own PC. The code includes a private access token and a public certificate. Anyone who obtains a code can use the corresponding Helium quota while the service is running. Revoke compromised codes on the PC and pair again.
+- The local 5-hour ledger is an application control, not a provider billing guarantee. Telemetry and prompts are not written to the ledger. Usage estimates and per-profile scope are documented in docs/release-1.2.md.
+- Enabling a native plugin allows arbitrary code with the user's permissions. Locally linked files may change after the initial review. Inspect skills, commands, dependencies and scripts before enabling. Do not import from untrusted directories.
+- Report security issues privately to the repository maintainer. Never include API keys, pairing codes, GUI links or prompts in public issues.
