@@ -56,11 +56,44 @@ export function loadConfig(): HeliumConfig {
   return HeliumConfig.parse(existsSync(path) ? readJson(path) : {});
 }
 
-export function saveKey(provider: string, key: string): void {
-  if (!KEY_ENV[provider]) throw new Error(`Unknown provider. Use one of: ${Object.keys(KEY_ENV).join(", ")}`);
+type Vault = Record<string,string>;
+function vault(env = process.env): Vault {
+  const path = join(configDir(env), "auth.json");
+  return existsSync(path) ? readJson(path) as Vault : {};
+}
+function slotId(provider:string, slot:number) {
+  if (!Number.isInteger(slot) || slot < 1 || slot > 5 || (slot !== 1 && !["openai","anthropic"].includes(provider)))
+    throw new Error("OpenAI / Anthropic: 1–5");
+  return slot === 1 ? provider : provider + ":" + slot;
+}
+export function keySlots() {
+  const data = vault();
+  return Object.fromEntries(["openai","anthropic"].map(p => [p,{
+    active: Number(data[p+":active"] || 1),
+    filled: [1,2,3,4,5].filter(n => data[slotId(p,n)] || (n===1 && process.env[KEY_ENV[p]])),
+    env: !!process.env[KEY_ENV[p]]
+  }]));
+}
+export function selectKey(provider:string, slot:number, remove=false) {
+  if (!["openai","anthropic"].includes(provider)) throw new Error("Choose openai or anthropic");
+  const data=vault(), id=slotId(provider,slot);
+  if (remove) {
+    delete data[id];
+    if (Number(data[provider+":active"])===slot) delete data[provider+":active"];
+  } else {
+    if (slot!==1 && !data[id]) throw new Error("Пустой слот. Введите ключ.");
+    data[provider+":active"]=String(slot);
+  }
+  writeJson(join(configDir(),"auth.json"),data);
+}
+export function saveKey(provider: string, key: string, slot=1): void {
+  if (!Object.hasOwn(KEY_ENV,provider)) throw new Error(`Unknown provider. Use one of: ${Object.keys(KEY_ENV).join(", ")}`);
   if (!key.trim()) throw new Error("Empty key.");
   const path = join(configDir(), "auth.json");
-  writeJson(path, { ...(existsSync(path) ? (readJson(path) as object) : {}), [provider]: key.trim() });
+  const data=vault();
+  data[slotId(provider,slot)]=key.trim();
+  if (["openai","anthropic"].includes(provider)) data[provider+":active"]=String(slot);
+  writeJson(path,data);
 }
 
 /** BYOK keys: environment first, then auth.json (0600), then the build-time Helium key. */
@@ -70,7 +103,8 @@ export function providerKeys(env: Record<string, string | undefined> = process.e
   const keys: Record<string, string> = {};
   for (const [provider, name] of Object.entries(KEY_ENV)) {
     const embedded = provider === "helium" && typeof HELIUM_EMBEDDED_KEY === "string" ? HELIUM_EMBEDDED_KEY : "";
-    const value = env[name] || stored[provider] || embedded;
+    const slot=Number(stored[provider+":active"] || 1);
+    const value = slot===1 ? env[name] || stored[provider] || embedded : stored[slotId(provider,slot)];
     if (value) keys[name] = value;
   }
   return keys;

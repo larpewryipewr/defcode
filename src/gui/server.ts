@@ -7,7 +7,7 @@ import { join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import html from "../../ui/index.html" with { type: "text" };
 import { engineBinary, scopedEnv } from "../adapters.ts";
-import { engineEnv, HeliumConfig, KEY_ENV, loadConfig, providerKeys, saveKey, writeJson } from "../config.ts";
+import { engineEnv, HeliumConfig, KEY_ENV, loadConfig, providerKeys, keySlots, selectKey, saveKey, writeJson } from "../config.ts";
 import * as git from "../git.ts";
 import { configDir } from "../paths.ts";
 import { startProxy } from "../proxy.ts";
@@ -136,7 +136,7 @@ export async function gui(project: string, openWindow: boolean): Promise<number>
         sessions = await engine!.client.session.list();
       } catch (e) { engineError = (e as Error).message; }
       return {
-        engineError, usage: proxy.quota.status(), phone: link.status(), plugins: plugins(),
+        engineError, slots:keySlots(), usage: proxy.quota.status(), phone: link.status(), plugins: plugins(),
         settings: { ...config, provider: uiProvider(provider!), model: model.join("/"), small: config.small?.split("/").slice(1).join("/") ?? "" },
         setup: !existsSync(join(configDir(), "helium.json")),
         hasKey: Object.fromEntries(Object.entries(KEY_ENV).filter(([, name]) => keys[name]).map(([p]) => [p, true])),
@@ -144,7 +144,7 @@ export async function gui(project: string, openWindow: boolean): Promise<number>
         files: projectFiles(config.hideIgnored), changed: [], project: root, branch,
       };
     },
-    async save({ settings, key }) {
+    async save({ settings, key, slot=1, remove=false }) {
       const { provider, model, small, ...rest } = settings;
       const local = provider === "ollama" ? { baseURL: "http://127.0.0.1:11434/v1", models: [model] } : loadConfig().local;
       const prefix = provider === "ollama" ? "local" : provider;
@@ -152,7 +152,9 @@ export async function gui(project: string, openWindow: boolean): Promise<number>
         ...Object.fromEntries(Object.entries(rest).filter(([k]) => k in HeliumConfig.shape)),
         model: `${prefix}/${model}`, small: small ? `${prefix}/${small}` : undefined, local,
       });
-      if (key) saveKey(provider, key);
+      if (remove) selectKey(provider,slot,true);
+      else if (key) saveKey(provider,key,slot);
+      else if (["openai","anthropic"].includes(provider)) selectKey(provider,slot);
       writeJson(join(configDir(), "helium.json"), config);
       await startEngine();
     },

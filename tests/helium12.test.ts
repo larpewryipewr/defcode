@@ -138,3 +138,21 @@ test("Git commits preserve author and contain exactly one Helium Code trailer",(
   expect(git("log","-1","--format=%B").split(credit())).toHaveLength(2);
   expect(()=>credit("bad\nname")).toThrow();
 });
+
+import { saveKey, selectKey, keySlots, providerKeys } from "../src/config.ts";
+test("separate key slots, switch, remove, no secret in UI metadata",()=>{
+  for (const p of ["openai","anthropic"]) {
+    const name=p.toUpperCase()+"_API_KEY";
+    process.env[name]="env";
+    saveKey(p,"private-"+p,2);
+    expect(providerKeys()[name]).toBe("private-"+p);
+    expect(JSON.stringify(keySlots())).not.toContain("private-");
+    selectKey(p,1);
+    expect(providerKeys()[name]).toBe("env");
+    selectKey(p,2);
+    selectKey(p,2,true);
+    expect(()=>selectKey(p,2)).toThrow();
+    expect(providerKeys()[name]).toBe("env");
+    if(original[name])process.env[name]=original[name];else delete process.env[name];
+  }
+});

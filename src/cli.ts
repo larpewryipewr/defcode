@@ -2,7 +2,7 @@
 import { spawn } from "cross-spawn";
 import { z } from "zod";
 import { engineBinary, scopedEnv } from "./adapters.ts";
-import { engineEnv, loadConfig, readJson, saveKey, VERSION } from "./config.ts";
+import { engineEnv, loadConfig, readJson, saveKey, selectKey, keySlots, VERSION } from "./config.ts";
 import * as duet from "./duet.ts";
 import { gui } from "./gui/server.ts";
 import { migrate } from "./migrate.ts";
@@ -17,7 +17,9 @@ import { Quota } from "./quota.ts";
 const USAGE = `helium ${VERSION}
 helium                                   terminal chat, GPT 6 Luna by default
 helium gui [project]                     desktop window
-helium auth set <provider>               read a key from stdin
+helium auth set <provider> [slot]        read a key from stdin
+helium auth list                         show occupied slots only
+helium auth use|remove openai|anthropic <1-5>
 helium usage                             PC + phone quota
 helium link [IPv4]                       share Helium with your phone while running
 helium credit                            print co-author trailer
@@ -70,9 +72,14 @@ async function main(argv: string[]): Promise<number> {
     const child = spawn(engineBinary(), ["--standalone"], { stdio: "inherit", env });
     return new Promise((done, fail) => child.on("error", fail).on("exit", (code) => done(code ?? 1)));
   }
+  if (command === "auth" && sub === "list") return console.log(keySlots()), 0;
+  if (command === "auth" && (sub==="use" || sub==="remove")) {
+    selectKey(rest[0]!,Number(rest[1]),sub==="remove");
+    return 0;
+  }
   if (command === "auth" && sub === "set" && rest[0]) {
     if (process.stdin.isTTY) console.error("Paste the key, then press Enter and Ctrl-D:");
-    saveKey(rest[0], await Bun.stdin.text());
+    saveKey(rest[0], await Bun.stdin.text(), Number(rest[1] ?? 1));
     return console.log("Saved."), 0;
   }
   if (command === "migrate") {

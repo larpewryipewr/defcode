@@ -212,15 +212,32 @@ window.heliumReply=(id,status,body)=>{const p=pending[id];delete pending[id];if(
 const post=(url,headers,body)=>new Promise(r=>{const id=String(++seq);pending[id]=r;native.post(id,url,JSON.stringify(headers),JSON.stringify(body))});
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const multi=p=>['openai','anthropic'].includes(p);
+const slotId=(p,n)=>n===1?p:p+':'+n;
+function mobileSlots(keys){
+ return Object.fromEntries(['openai','anthropic'].map(p=>[p,{active:keys[p+':active']||1,filled:[1,2,3,4,5].filter(n=>keys[slotId(p,n)])}]))
+}
 const mobile={
-  async state(){const saved=load('settings',null),keys=load('keys',{});return{settings:saved||S,setup:!saved,hasKey:Object.fromEntries(Object.keys(keys).map(k=>[k,true])),chats:load('chats',[]).map(c=>({id:c.id,title:c.title})),files:[],changed:[],project:'Android',branch:''}},
-  async save({settings,key}){store('settings',settings);if(key&&settings.provider!=='helium'){store('keys',{...load('keys',{}),[settings.provider]:key})}},
+  async state(){const saved=load('settings',null),keys=load('keys',{});return{slots:mobileSlots(keys),settings:saved||S,setup:!saved,hasKey:Object.fromEntries(Object.keys(MODELS).map(k=>[k,!!keys[slotId(k,keys[k+':active']||1)]])),chats:load('chats',[]).map(c=>({id:c.id,title:c.title})),files:[],changed:[],project:'Android',branch:''}},
+  async save({settings,key,slot=1,remove=false}){
+    const p=settings.provider,keys=load('keys',{}),id=slotId(p,slot);
+    if(p!=='helium'&&p!=='ollama'){
+      if(remove){delete keys[id];if(keys[p+':active']===slot)keys[p+':active']=1}
+      else{
+        if(key.trim())keys[id]=key.trim();
+        if(slot!==1&&!keys[id])throw Error('Пустой слот. Введите ключ.');
+        if(multi(p))keys[p+':active']=slot
+      }
+      localStorage.setItem('keys',JSON.stringify(keys))
+    }
+    store('settings',settings)
+  },
   async history({id}){return(load('chats',[]).find(c=>c.id===id)||{items:[]}).items},
   async send({id,text}){
     const chats=load('chats',[]);let chat=chats.find(c=>c.id===id);
     if(!chat){chat={id:'c'+Date.now(),title:text.slice(0,40),items:[]};chats.unshift(chat)}
     chat.items.push({kind:'user',text});store('chats',chats);st.current=chat.id;st.chats=chats;
-    const key=load('keys',{})[S.provider]||'', msgs=chat.items.map(i=>({role:i.kind==='user'?'user':'assistant',content:i.text}));
+    const keys=load('keys',{}),key=keys[slotId(S.provider,keys[S.provider+':active']||1)]||'', msgs=chat.items.map(i=>({role:i.kind==='user'?'user':'assistant',content:i.text}));
     const system='Answer in '+LANGS[S.language][0]+'.';
     const claude=S.provider==='anthropic';
     const url={helium:'pc:chat/completions',openai:'https://api.openai.com/v1/chat/completions',openrouter:'https://openrouter.ai/api/v1/chat/completions',anthropic:'https://api.anthropic.com/v1/messages'}[S.provider];
@@ -241,16 +258,25 @@ const api=native?mobile:desktop;
 function theme(){const m=S.theme==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):S.theme;
   document.documentElement.style.setProperty('--size',S.fontSize+'px');Object.assign(document.documentElement.dataset,{mode:m,accent:S.accent,density:S.density});document.documentElement.lang=S.language;native?.bars?.(m==='light')}
 async function guard(fn){try{st.error='';await fn()}catch(e){st.error=e.message;st.busy=false}render()}
-const refresh=async()=>{const d=await api.state();Object.assign(S,d.settings);
+const refresh=async()=>{const d=await api.state();Object.assign(S,d.settings);slots=d.slots||{};slot=slots[S.provider]?.active||1;remove=false;
  if(d.engineError)st.error=d.engineError;
  if(native){phone={host:native.host()};}
  else{usage=d.usage;phone=d.phone;extensions=d.plugins||[]}
  Object.assign(st,{chats:d.chats,files:d.files,changed:d.changed,project:d.project,branch:d.branch,hasKey:d.hasKey,setup:d.setup});theme()};
-let key='';
+let key='',slots={},slot=1,remove=false;
 
 
-const keyField=()=>S.provider==='ollama'?null:h('div',{},h('h3',{},t('key')),h('input',{type:'password',value:key,placeholder:st.hasKey[S.provider]?t('saved'):t('paste'),oninput:e=>key=e.target.value}));
-const setProvider=p=>{key='';S.provider=p;S.model=MODELS[p][0][0];S.small=p==='anthropic'?'claude-haiku-5-5':''};
+function keyField(){
+ const p=S.provider,info=slots[p],filled=info?info.filled.includes(slot):st.hasKey[p];
+ if(p==='ollama')return null;
+ return h('div',{},h('h3',{},t('key')),
+   info&&h('select',{onchange:e=>{slot=+e.target.value;key='';remove=false;render()}},[1,2,3,4,5].map(n=>h('option',{value:n,selected:n===slot},
+    local('Ключ ','Key ')+n+(info.active===n?' ✓':'')+(n===1&&info.env?' · ENV':info.filled.includes(n)?' · ••••':local(' · пусто',' · empty'))))),
+   info?.env&&slot===1?h('p',{className:'hint'},local('Используется ключ окружения. Для другого ключа выберите слот 2–5.','Environment key. Select 2–5 for another key.')):
+   [h('input',{type:'password',autocomplete:'off',disabled:remove,value:key,placeholder:filled?t('saved'):t('paste'),oninput:e=>key=e.target.value}),
+   info&&filled&&btn(remove?local('Отменить удаление','Undo removal'):local('Удалить при сохранении','Remove on save'),()=>{key='';remove=!remove;render()})])
+}
+const setProvider=p=>{key='';slot=slots[p]?.active||1;remove=false;S.provider=p;S.model=MODELS[p][0][0];S.small=p==='anthropic'?'claude-haiku-5-5':''};
 function modelInput(field){const id='m-'+field;return h('span',{},h('input',{list:id,value:S[field]||S.model,onchange:e=>{S[field]=e.target.value.trim()}}),h('datalist',{id},MODELS[S.provider].map(([v,n])=>h('option',{value:v},n))))}
 const local=(ru,en)=>S.language==='ru'?ru:en;
 const icons={
@@ -364,7 +390,7 @@ function settings(){
   const row=(label,el)=>h('label',{className:'row'},label,el);
   const toggle=(label,k)=>row(label,h('input',{type:'checkbox',checked:!!S[k],onchange:e=>{S[k]=e.target.checked;theme()}}));
   const prefs=st.view==='settings';
-  const savePrefs=()=>guard(async()=>{await api.save({settings:S,key});key='';await refresh();st.view='chat';syncUsage()});
+  const savePrefs=()=>guard(async()=>{await api.save({settings:S,key,slot,remove});key='';await refresh();st.view='chat';syncUsage()});
   return h('div',{style:'height:100%;overflow:auto'},h('div',{className:'settings'},
     h('div',{className:'topbar'},logo(),tool(t('back'),'close',()=>guard(closePage))),
     h('h1',{},prefs?t('settings'):st.view==='phone'?devicesTitle():pluginsTitle()),
