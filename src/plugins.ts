@@ -121,7 +121,7 @@ export function enginePlugins() {
     try {
       const parts = inspect(p.source, p.path);
       for (const [index, path] of parts.scripts.entries()) {
-        // OpenCode 2.6.7 requires directories in config.plugins. Re-export a single
+        // OpenCode 2.7.0 requires directories in config.plugins. Re-export a single
         // source file in place, preserving relative imports and avoiding project edits.
         if (lstatSync(path).isDirectory()) { plugins.push(path); continue; }
         const target = join(stateDir(), "plugin-entries", p.id + "-" + index);

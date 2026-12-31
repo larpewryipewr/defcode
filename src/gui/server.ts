@@ -1,3 +1,4 @@
+import { createInterface } from "node:readline";
 /** Desktop GUI: serves ui/index.html on localhost and bridges it to a private engine server. */
 import { OpenCode } from "@opencode/client";
 import { execFileSync } from "node:child_process";
@@ -18,7 +19,7 @@ import { changePlugin, expandCommand, importPlugin, plugins } from "../plugins.t
 
 const uiProvider = (p: string) => (p === "local" ? "ollama" : p);
 
-export async function gui(project: string, openWindow: boolean): Promise<number> {
+export async function gui(project: string, openWindow: boolean, bridge = false): Promise<number> {
   const root = realpathSync(resolve(project));
   const token = randomBytes(24).toString("hex");
   const proxy = startProxy();
@@ -230,9 +231,25 @@ export async function gui(project: string, openWindow: boolean): Promise<number>
   });
 
   const address = `http://127.0.0.1:${server.port}/#${token}`;
+  if (bridge) {
+    const output = (data: object) => console.log(JSON.stringify(data));
+    listeners.add(output);
+    const lines = createInterface({input: process.stdin, crlfDelay: Infinity});
+    for await (const line of lines) {
+      try {
+        const { method, params } = JSON.parse(line);
+        if (method === "quit") break;
+        if (method === "browser") { openBrowser(address); continue; }
+        if (!Object.hasOwn(methods, method)) throw new Error("Unknown method");
+        const result = await methods[method]!(params ?? {});
+        output({type:"result", method, result});
+      } catch (e) { output({type:"error", message:(e as Error).message}); }
+    }
+  } else {
   console.log(`helium GUI: ${address}\nCtrl+C to quit.`);
   if (openWindow) openBrowser(address);
   await new Promise<void>((done) => { process.once("SIGINT", done); process.once("SIGTERM", done); });
+  }
   stopEngine();
   server.stop(true);
   link.stop();

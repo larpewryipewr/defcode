@@ -1,8 +1,8 @@
-// Rebrands a checkout of anomalyco/opencode (tag v2.6.7, MIT) as helium. Every replacement must match,
+// Rebrands a checkout of anomalyco/opencode (tag v2.7.0, MIT) as helium. Every replacement must match,
 // so a different engine version fails the build instead of shipping half-renamed.
 const root = Bun.argv[2];
 if (!root) throw new Error("usage: bun scripts/brand-engine.ts <opencode checkout>");
-const VERSION = "1.2 (Based on OpenCode 2.6.7)";
+const VERSION = "1.2 (Based on OpenCode 2.7.0)";
 
 async function edit(file: string, from: string | RegExp, to: string) {
   const path = `${root}/packages/tui/src/${file}`;

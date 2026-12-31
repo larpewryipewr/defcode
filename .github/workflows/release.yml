@@ -26,14 +26,14 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
-      - name: Build the engine from OpenCode v2.6.7 with helium branding
+      - name: Build the engine from OpenCode v2.7.0 with helium branding
         shell: bash
         env:
-          OPENCODE_VERSION: 2.6.7
+          OPENCODE_VERSION: 2.7.0
           OPENCODE_CHANNEL: latest
           OPENCODE_TARGET: ${{ matrix.engine }}
         run: |
-          git clone --depth 1 --branch v2.6.7 https://github.com/anomalyco/opencode "$RUNNER_TEMP/engine"
+          git clone --depth 1 --branch v2.7.0 https://github.com/anomalyco/opencode "$RUNNER_TEMP/engine"
           bun scripts/brand-engine.ts "$RUNNER_TEMP/engine"
           cd "$RUNNER_TEMP/engine"
           bun install
@@ -112,4 +112,4 @@ jobs:
         run: |
           (cd assets && sha256sum * > SHA256SUMS.txt)
           gh release create "$GITHUB_REF_NAME" assets/* --draft --verify-tag \
-            --title "helium 1.2 (Based on OpenCode 2.6.7 / на основе OpenCode 2.6.7)" --notes-file docs/release-1.2.md
+            --title "helium 1.2 (Based on OpenCode 2.7.0 / на основе OpenCode 2.7.0)" --notes-file docs/release-1.2.md

@@ -168,7 +168,7 @@ main.empty .error{max-width:660px;margin:8px auto;padding:0 12px}
 </style></head><body><div id="root" style="height:100%"></div>
 <script>
 'use strict';
-const VERSION='1.2 (Based on OpenCode 2.6.7)';
+const VERSION='1.2 (Based on OpenCode 2.7.0)';
 const LANGS={ru:['Русский','Russian'],en:['English','Английский'],de:['Deutsch','Немецкий'],es:['Español','Испанский'],fr:['Français','Французский'],zh:['中文','Китайский']};
 // ru, en, de, es, fr, zh
 const T={
@@ -457,7 +457,7 @@ function chat(){
        st.branch&&h('span',{className:'badge'},icon('branch'),st.branch),
        tool(devicesTitle(),native?'screen':'phone',()=>page('phone'),'right'),tool(t('settings'),'sliders',()=>page('settings'))),
       h('div',{id:'log'},st.items.map(item),st.busy&&h('div',{className:'hint'},'Helium …'),!empty&&st.error&&h('div',{className:'error'},st.error)),
-      h('div',{className:'center'},empty&&h('div',{className:'welcome'},logo(),h('div',{className:'hint'},'1.2  /  OpenCode 2.6.7')),
+      h('div',{className:'center'},empty&&h('div',{className:'welcome'},logo(),h('div',{className:'hint'},'1.2  /  OpenCode 2.7.0')),
         empty&&st.error&&h('div',{className:'error'},st.error),empty&&meter(),
         empty&&native&&S.provider==='helium'&&!phone.host&&btn(local('Подключить ПК','Connect PC'),()=>page('phone'),'tonal','screen'),
         empty&&!native&&S.provider!=='ollama'&&!st.hasKey[S.provider]&&btn(local('Настроить модель','Configure model'),()=>page('settings'),'','sliders'),

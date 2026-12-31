@@ -10,7 +10,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 120
-        versionName = "1.2 (Based on OpenCode 2.6.7)"
+        versionName = "1.2 (Based on OpenCode 2.7.0)"
     }
     // The same page as the desktop GUI.
     sourceSets["main"].assets.srcDir("../../ui")

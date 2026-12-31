@@ -14,4 +14,13 @@ if (result.exitCode === 0) {
   copyFileSync(engine, out);
   chmodSync(out, 0o755);
 }
+const host = (process.platform === "win32" ? "windows" : process.platform) + "-" + process.arch;
+if (result.exitCode === 0 && (!target || target === host) && process.env.HELIUM_WEB_ONLY !== "1") {
+  const cargo = Bun.spawnSync(["cargo", "build", "--release", "--locked", "--manifest-path", "native/Cargo.toml"],
+    { stdio: ["inherit", "inherit", "inherit"] });
+  if (cargo.exitCode !== 0) process.exit(cargo.exitCode || 1);
+  const name = windows ? "helium-native.exe" : "helium-native";
+  copyFileSync((process.env.CARGO_TARGET_DIR || "native/target") + "/release/" + name, "dist/" + name);
+  chmodSync("dist/" + name, 0o755);
+}
 process.exit(result.exitCode);

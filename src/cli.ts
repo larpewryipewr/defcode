@@ -1,4 +1,6 @@
 #!/usr/bin/env bun
+import { dirname, join } from "node:path";
+import { existsSync } from "node:fs";
 import { spawn } from "cross-spawn";
 import { z } from "zod";
 import { engineBinary, scopedEnv } from "./adapters.ts";
@@ -16,7 +18,7 @@ import { Quota } from "./quota.ts";
 
 const USAGE = `helium ${VERSION}
 helium                                   terminal chat, GPT 6 Luna by default
-helium gui [project]                     desktop window
+helium gui [project]                     Rust desktop window (--web for browser)
 helium auth set <provider> [slot]        read a key from stdin
 helium auth list                         show occupied slots only
 helium auth use|remove openai|anthropic <1-5>
@@ -39,7 +41,14 @@ async function main(argv: string[]): Promise<number> {
   const [command, sub, ...rest] = argv.filter((a) => !a.startsWith("--"));
   if (flags.has("--help")) return console.log(USAGE), 0;
   if (flags.has("--version")) return console.log(`helium ${VERSION}`), 0;
-  if (command === "gui") return gui(sub ?? process.cwd(), !flags.has("--no-open"));
+  if (command === "gui") {
+    const project = sub ?? process.cwd();
+    const exe = join(dirname(process.execPath), process.platform === "win32" ? "helium-native.exe" : "helium-native");
+    if (flags.has("--bridge")) return gui(project, false, true);
+    if (!flags.has("--web") && !flags.has("--no-open") && existsSync(exe))
+      return await Bun.spawn([exe,project], {stdio:["inherit","inherit","inherit"]}).exited;
+    return gui(project,!flags.has("--no-open"));
+  }
 
   if (command === "credit") return console.log(credit(loadConfig().coEmail)), 0;
   if (command === "commit" && sub === "-m") {
@@ -65,7 +74,7 @@ async function main(argv: string[]): Promise<number> {
     } finally { link.stop(); quota.close(); }
     return 0;
   }
-  if (!command) {
+  if (!command || command==="cli") {
     process.env.HELIUM_PROXY_URL = startProxy().url;
     const env = scopedEnv({ adapter: "helium", passEnv: [] } as unknown as Step, engineEnv(loadConfig()));
     if (!env.HELIUM_API_KEY && loadConfig().model.startsWith("helium/")) throw new Error("No Helium key. Run: helium auth set helium");

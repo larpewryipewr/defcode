@@ -7,7 +7,7 @@ import { configDir, stateDir } from "./paths.ts";
 import { enginePlugins } from "./plugins.ts";
 import { DEFAULT_EMAIL } from "./credit.ts";
 
-export const VERSION = "1.2 (Based on OpenCode 2.6.7)";
+export const VERSION = "1.2 (Based on OpenCode 2.7.0)";
 export const HELIUM_MODEL = "helium/gpt-6-luna";
 export const HELIUM_BASE_URL = "https://def-code-join.base44.app/api/v1";
 /** Set only by scripts/build.ts. Anything embedded in a binary can be extracted from it. */
