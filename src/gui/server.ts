@@ -19,7 +19,7 @@ import { changePlugin, expandCommand, importPlugin, plugins } from "../plugins.t
 
 const uiProvider = (p: string) => (p === "local" ? "ollama" : p);
 
-export async function gui(project: string, openWindow: boolean, bridge = false): Promise<number> {
+export async function gui(project: string, openWindow: boolean, bridge = false, official = false): Promise<number> {
   const root = realpathSync(resolve(project));
   const token = randomBytes(24).toString("hex");
   const proxy = startProxy();
@@ -47,7 +47,7 @@ export async function gui(project: string, openWindow: boolean, bridge = false):
     stopEngine();
     const password = randomBytes(24).toString("hex");
     const env = scopedEnv({ adapter: "helium", passEnv: [] } as unknown as Step, engineEnv(loadConfig()));
-    const child = Bun.spawn([engineBinary(), "serve", "--port", "0"], {
+    const child = Bun.spawn([engineBinary(), "serve", "--hostname", "127.0.0.1", "--port", "0"], {
       cwd: root, env: { ...env, OPENCODE_PASSWORD: password, OPENCODE_SERVER_PASSWORD: password }, stdout: "pipe", stderr: "ignore",
     });
     let output = "";
@@ -65,6 +65,7 @@ export async function gui(project: string, openWindow: boolean, bridge = false):
     const client = OpenCode.make({ baseUrl: url, headers: { authorization: "Basic " + btoa(`opencode:${password}`) } });
     const abort = new AbortController();
     engine = { child, client, abort };
+    if (official) return { child, url: url + "/#token=" + password };
     void forward(client, abort.signal).catch((error) => { if (!abort.signal.aborted) console.error(error.message); });
   }
   function stopEngine() {
@@ -191,6 +192,24 @@ export async function gui(project: string, openWindow: boolean, bridge = false):
     },
     async stop({ id }) { await engine!.client.session.interrupt({ sessionID: id }); },
   };
+
+  if (official) {
+    try {
+      const session = (await startEngine())!;
+      if (!session.url.startsWith("http://127.0.0.1:")) throw Error("Unexpected GUI address");
+      if (openWindow) openBrowser(session.url);
+      console.log("Helium Code · OpenCode GUI · Ctrl+C to stop");
+      console.log("Private local link (do not share): " + session.url);
+      return await Promise.race([session.child.exited, new Promise<number>(done => {
+        process.once("SIGINT", () => done(0));
+        process.once("SIGTERM", () => done(0));
+      })]);
+    } finally {
+      stopEngine();
+      link.stop();
+      await proxy.stop();
+    }
+  }
 
   const server = Bun.serve({
     hostname: "127.0.0.1",

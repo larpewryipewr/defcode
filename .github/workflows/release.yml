@@ -2,7 +2,8 @@ name: Helium 1.2 release
 
 on:
   push:
-    tags: ['v1.2*']
+    branches: [main]
+    paths: ['.github/draft-1.2.0']
   workflow_dispatch:
 
 permissions:
@@ -15,7 +16,7 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-24.04, target: linux-x64, engine: linux-x64 }
-          - { os: windows-latest, target: windows-x64, engine: windows-x64 }
+          - { os: ubuntu-24.04, target: windows-x64, engine: windows-x64 }
           # macOS is cross-built on Linux: hosted Mac runners were never assigned. Bun signs ad hoc.
           - { os: ubuntu-24.04, target: darwin-x64, engine: darwin-x64 }
           - { os: ubuntu-24.04, target: darwin-arm64, engine: darwin-arm64 }
@@ -26,49 +27,36 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
-      - name: Build the engine from OpenCode v2.7.0 with helium branding
-        shell: bash
-        env:
-          OPENCODE_VERSION: 2.7.0
-          OPENCODE_CHANNEL: latest
-          OPENCODE_TARGET: ${{ matrix.engine }}
-        run: |
-          git clone --depth 1 --branch v2.7.0 https://github.com/anomalyco/opencode "$RUNNER_TEMP/engine"
-          bun scripts/brand-engine.ts "$RUNNER_TEMP/engine"
-          cd "$RUNNER_TEMP/engine"
-          bun install
-          cd packages/cli
-          bun run script/build.ts --skip-web-ui
-          find dist -type f \( -name opencode -o -name opencode.exe \) | head
-      - name: Test and compile helium
+      - name: Build with the full OpenCode GUI
         shell: bash
         run: |
-          bun install
-          if [ "${{ matrix.target }}" = "linux-x64" ]; then bun test; fi
-          engine=$(find "$RUNNER_TEMP/engine/packages/cli/dist" -type f \( -name opencode -o -name opencode.exe \) | head -1)
-          HELIUM_ENGINE="$engine" HELIUM_TARGET=${{ matrix.target }} bun run build
+          bun install --frozen-lockfile
+          if [ "${{ matrix.target }}" = "linux-x64" ]; then bun run typecheck && bun test; fi
+          python3 scripts/engine.py "${{ matrix.target }}" "$RUNNER_TEMP/engine"
+          HELIUM_ENGINE="$RUNNER_TEMP/engine" HELIUM_WEB_ONLY=1 HELIUM_TARGET=${{ matrix.target }} bun run build
           case "${{ matrix.target }}" in
             darwin-arm64) python3 scripts/verify-macho.py dist/helium; python3 scripts/verify-macho.py dist/helium-engine ;;
+            windows-*) file dist/helium.exe dist/helium-engine.exe ;;
             darwin-*) file dist/helium dist/helium-engine ;;
             *) ./dist/helium --version; ./dist/helium-engine --version ;;
           esac
       - name: Package
         shell: bash
         run: |
-          cp "$RUNNER_TEMP/engine/LICENSE" dist/LICENSE.opencode
-          name="helium-1.2-${{ matrix.target }}"
-          if [ "$RUNNER_OS" = "Windows" ]; then
+          cp LICENSE LICENSE.opencode dist/
+          name="helium-1.2.0-${{ matrix.target }}"
+          if [ "${{ matrix.target }}" = "windows-x64" ]; then
             printf '@echo off\r\n"%%~dp0helium.exe" gui %%*\r\n' > dist/helium-gui.cmd
-            (cd dist && 7z a "../$name.zip" . >/dev/null)
+            (cd dist && zip "../$name.zip" helium.exe helium-engine.exe helium-gui.cmd LICENSE LICENSE.opencode >/dev/null)
           else
             printf '#!/bin/sh\nexec "$(dirname "$0")/helium" gui "$@"\n' > dist/helium-gui
             chmod +x dist/helium-gui
-            tar -czf "$name.tar.gz" -C dist .
+            tar -czf "$name.tar.gz" -C dist helium helium-engine helium-gui LICENSE LICENSE.opencode
           fi
       - uses: actions/upload-artifact@v4
         with:
           name: dist-${{ matrix.target }}
-          path: helium-1.2-*
+          path: helium-1.2.0-*
           if-no-files-found: error
 
   android:
@@ -95,7 +83,7 @@ jobs:
 
   draft:
     needs: [desktop, android]
-    if: startsWith(github.ref, 'refs/tags/')
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -111,5 +99,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           (cd assets && sha256sum * > SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" assets/* --draft --verify-tag \
+          gh release create v1.2.0 assets/* --draft --target "$GITHUB_SHA" \
             --title "helium 1.2 (Based on OpenCode 2.7.0 / на основе OpenCode 2.7.0)" --notes-file docs/release-1.2.md

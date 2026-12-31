@@ -7,6 +7,7 @@ import { engineBinary, scopedEnv } from "./adapters.ts";
 import { engineEnv, loadConfig, readJson, saveKey, selectKey, keySlots, VERSION } from "./config.ts";
 import * as duet from "./duet.ts";
 import { gui } from "./gui/server.ts";
+import { update } from "./update.ts";
 import { migrate } from "./migrate.ts";
 import { startProxy } from "./proxy.ts";
 import { Pipeline, type Step } from "./schema.ts";
@@ -17,8 +18,10 @@ import { changePlugin, importPlugin, plugins } from "./plugins.ts";
 import { Quota } from "./quota.ts";
 
 const USAGE = `helium ${VERSION}
-helium                                   terminal chat, GPT 6 Luna by default
-helium gui [project]                     Rust desktop window (--web for browser)
+helium                                   OpenCode GUI
+helium cli                               terminal chat
+helium update [--check]                  latest stable release from larpewryipewr/defcode
+helium gui [project]                     OpenCode GUI (--web for Helium settings, --native for legacy Rust)
 helium auth set <provider> [slot]        read a key from stdin
 helium auth list                         show occupied slots only
 helium auth use|remove openai|anthropic <1-5>
@@ -41,13 +44,14 @@ async function main(argv: string[]): Promise<number> {
   const [command, sub, ...rest] = argv.filter((a) => !a.startsWith("--"));
   if (flags.has("--help")) return console.log(USAGE), 0;
   if (flags.has("--version")) return console.log(`helium ${VERSION}`), 0;
-  if (command === "gui") {
+  if (command === "update") return update(flags.has("--check"));
+  if (!command || command === "gui") {
     const project = sub ?? process.cwd();
     const exe = join(dirname(process.execPath), process.platform === "win32" ? "helium-native.exe" : "helium-native");
     if (flags.has("--bridge")) return gui(project, false, true);
-    if (!flags.has("--web") && !flags.has("--no-open") && existsSync(exe))
+    if (flags.has("--native") && existsSync(exe))
       return await Bun.spawn([exe,project], {stdio:["inherit","inherit","inherit"]}).exited;
-    return gui(project,!flags.has("--no-open"));
+    return gui(project,!flags.has("--no-open"),false,!flags.has("--web"));
   }
 
   if (command === "credit") return console.log(credit(loadConfig().coEmail)), 0;
@@ -74,7 +78,7 @@ async function main(argv: string[]): Promise<number> {
     } finally { link.stop(); quota.close(); }
     return 0;
   }
-  if (!command || command==="cli") {
+  if (command === "cli") {
     process.env.HELIUM_PROXY_URL = startProxy().url;
     const env = scopedEnv({ adapter: "helium", passEnv: [] } as unknown as Step, engineEnv(loadConfig()));
     if (!env.HELIUM_API_KEY && loadConfig().model.startsWith("helium/")) throw new Error("No Helium key. Run: helium auth set helium");

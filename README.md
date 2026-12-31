@@ -14,7 +14,7 @@
 
 ## Возможности
 
-- **Чат с ИИ** в терминале, в окне Rust и в браузере.
+- **Чат с ИИ** в терминале, в OpenCode GUI и в браузере.
 - **Модели:** GPT 6 Luna через провайдера Helium (нужен ключ Helium), а также Anthropic, OpenAI, OpenRouter и другие со своими ключами; Ollama — в GUI.
 - **Luna отвечает целиком**, а не по частям.
 - **Темы:** бирюзовая, синяя, фиолетовая; тёмная и светлая.
@@ -27,17 +27,17 @@
 
 | Система | Файл |
 |---|---|
-| Linux | `helium-1.2-linux-x64.tar.gz` |
-| Windows | `helium-1.2-windows-x64.zip` |
-| macOS (Intel) | `helium-1.2-darwin-x64.tar.gz` |
-| macOS (Apple Silicon) | `helium-1.2-darwin-arm64.tar.gz` |
-| Android | `helium-1.2-android.apk` |
+| Linux | `helium-1.2.0-linux-x64.tar.gz` |
+| Windows | `helium-1.2.0-windows-x64.zip` |
+| macOS (Intel) | `helium-1.2.0-darwin-x64.tar.gz` |
+| macOS (Apple Silicon) | `helium-1.2.0-darwin-arm64.tar.gz` |
+| Android | `helium-1.2.0-android.apk` |
 
 Пример для Linux:
 
 ```bash
-tar xzf helium-1.2-linux-x64.tar.gz
-cd helium-1.2-linux-x64
+tar xzf helium-1.2.0-linux-x64.tar.gz
+
 ./helium
 ```
 
@@ -54,9 +54,11 @@ helium auth set helium   # введите ваш_ключ
 Затем запустите чат:
 
 ```bash
-helium          # чат в терминале
-helium cli      # терминал OpenCode через Helium
-helium gui .    # окно Rust для текущего проекта
+helium          # OpenCode GUI
+helium cli      # терминал
+helium update --check  # проверка опубликованных релизов GitHub
+helium update   # установка с проверкой SHA-256
+helium gui .    # графический клиент OpenCode
 helium gui --web # настройки и чат в браузере
 ```
 
@@ -86,7 +88,7 @@ bun install --frozen-lockfile
 bun run build
 ```
 
-Для сборки нужны Bun и Rust с Cargo. Запустите `dist/helium gui .`. Кнопка «Ключи и плагины» открывает настройки в браузере. После сохранения нажмите «Обновить настройки» в окне Rust. При кросс-компиляции или сборке с `HELIUM_WEB_ONLY=1` в чистой папке dist доступен браузерный GUI.
+Для сборки нужны Bun и Rust с Cargo. Запустите `dist/helium gui .`. Для настроек Helium откройте `helium gui --web`. Вариант Rust доступен при локальной сборке через `helium gui --native`.
 
 ## Ограничения
 
